@@ -1,47 +1,31 @@
-This is a [Next.js](https://nextjs.org/) project bootstrapped with [`create-next-app`](https://github.com/vercel/next.js/tree/canary/packages/create-next-app).
+# MiraTOP
 
-## Getting Started
+Tracker personal de League of Legends: mis cuentas en vivo y búsqueda de cualquier jugador por Riot ID.
 
-First, run the development server:
+Next.js (App Router) + React + Tailwind v4 + TypeScript.
+
+## Correrlo
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
+npm install
+cp .env.example .env.local   # y completar RIOT_API_KEY
+npm run dev                  # http://localhost:4000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+`RIOT_API_KEY` se lee solo en el servidor. No usar el prefijo `NEXT_PUBLIC_`: eso la manda al navegador.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Dónde está cada cosa
 
-This project uses [`next/font`](https://nextjs.org/docs/basic-features/font-optimization) to automatically optimize and load Inter, a custom Google Font.
+- `lib/accounts.ts`: las cuentas propias que aparecen en el home y en el header.
+- `lib/regions.ts`: servidores soportados y su routing (plataforma y cluster).
+- `lib/riot/`: cliente de la API de Riot, Data Dragon y la reducción de partidas a lo que usa la UI.
+- `app/summoner/[region]/[riotId]`: perfil de un jugador, por ejemplo `/summoner/las/Mirato-LOGI`.
+- `app/api/matches`: paginación del historial ("Cargar más").
 
-## Learn More
+## Cache
 
-To learn more about Next.js, take a look at the following resources:
+- Partidas terminadas: para siempre (no cambian).
+- Perfil, rango e ids de partidas: 1 a 2 minutos. El botón "Actualizar" los invalida.
+- Riot ID a PUUID: 24 horas. Maestrías y versión del parche: 1 hora.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js/) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/deployment) for more details.
-
-**_Colours Pallete_**
-
-- Light
-  - Background: zinc-100
-  - Font: slate-500
-  - Primary: red-500
-  - Secondary:
-- Dark
-  - Background: slate-900
-  - Font: slate-300
-  - Primary: cyan-400
-  - Secondary:
+MiraTOP no está respaldado por Riot Games ni refleja sus opiniones.

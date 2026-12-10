@@ -1,121 +1,103 @@
-@import url('https://fonts.googleapis.com/css2?family=Manrope:wght@200;300;400;500;600;700;800&display=swap');
+@import 'tailwindcss';
 
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@custom-variant dark (&:where(.dark, .dark *));
 
-* {
-	font-family: 'Manrope', sans-serif;
+/*
+ * Tokens. Un acento por tema (rojo en claro, cian en oscuro, la marca original).
+ * Radios: tarjetas rounded-xl, controles rounded-lg, iconos de juego rounded-md.
+ * Capas: header z-40. Nada mas usa z-index global.
+ */
+:root {
+	--bg: #f4f4f5;
+	--surface: #fcfcfd;
+	--surface-2: #e9e9ed;
+	--line: #d9d9e0;
+	--fg: #18181b;
+	--muted: #5f5f6b;
+	--accent: #c81e1e;
+	--accent-fg: #fff5f5;
+	--win: #1d5fd6;
+	--loss: #d11b47;
 }
 
-*,
-*::before,
-*::after {
-	box-sizing: border-box;
-	margin: 0;
-	padding: 0;
+.dark {
+	--bg: #0a0d12;
+	--surface: #11161e;
+	--surface-2: #1a212c;
+	--line: #262f3d;
+	--fg: #e7ebf1;
+	--muted: #8d98a9;
+	--accent: #22d3ee;
+	--accent-fg: #04222a;
+	--win: #60a5fa;
+	--loss: #fb7185;
 }
 
-/* START: General styles */
-.max-width {
-	@apply mx-auto max-w-[1440px];
+/* Ancho desde el que la tarjeta de partida muestra los diez jugadores. */
+@theme {
+	--breakpoint-wide: 90rem;
 }
 
-.padding-x {
-	@apply px-6 sm:px-16;
+@theme inline {
+	--color-bg: var(--bg);
+	--color-surface: var(--surface);
+	--color-surface-2: var(--surface-2);
+	--color-line: var(--line);
+	--color-fg: var(--fg);
+	--color-muted: var(--muted);
+	--color-accent: var(--accent);
+	--color-accent-fg: var(--accent-fg);
+	--color-win: var(--win);
+	--color-loss: var(--loss);
+	--font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+	--font-mono: var(--font-geist-mono), ui-monospace, monospace;
+	--ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-.padding-y {
-	@apply py-4;
-}
-
-.flex-center {
-	@apply flex items-center justify-center;
-}
-
-.flex-between {
-	@apply flex items-center justify-between;
-}
-
-.container {
-	@apply mx-auto my-0 min-h-screen max-w-6xl flex-col items-center px-0 py-8 pt-[57px] lg:flex lg:w-full lg:px-0;
-}
-
-/* END: General styles */
-
-/* Background Image */
-.bg-img {
-	@apply bg-[url(https://mirato1.github.io/Lol-Page/assets/Aatrox_wall.jpg)] bg-[65%] bg-cover md:bg-center bg-no-repeat transition-all duration-300 dark:bg-[url(https://pbs.twimg.com/media/FwQiVByacAIxhVa?format=jpg&name=4096x4096)];
-}
-
-.gradient-bg {
-	background-position: 50% 0px;
-	background-image: radial-gradient(36% 74% at 52% 40%, rgba(7, 7, 32, 0) 66%, rgb(228 228 231) 100%),
-		linear-gradient(90deg, rgb(228 228 231), rgba(7, 7, 32, 0)),
-		linear-gradient(359deg, rgb(228 228 231) 0%, rgba(7, 7, 32, 0));
-}
-
-.dark .gradient-bg {
-	background-position: 50% 0px;
-	background-image: radial-gradient(44% 87% at 54% 34%, rgba(7, 7, 32, 0) 35%, rgb(15 23 42) 100%),
-		linear-gradient(90deg, rgb(15 23 42), rgba(7, 7, 32, 0)),
-		linear-gradient(1deg, rgb(15 23 42) 10%, rgba(7, 7, 32, 0));
-}
-
-/* Navbar */
-.navbar {
-	@apply gap-4 px-8 py-5 border-b;
-}
-
-.link-active {
-	@apply text-red-600 !important;
-}
-
-.dark .link-active {
-	@apply text-cyan-300 !important;
-}
-
-/* * Profile Page */
-.profile__container {
-	@apply flex flex-col items-center w-full gap-3;
-}
-
-/* Button */
-.custom-btn {
-	@apply relative flex flex-row items-center justify-center p-1 text-xs font-medium uppercase transition-colors duration-150 ease-in-out border border-red-600 rounded-md outline-none bg-red-700/80 md:p-2 text-zinc-50 hover:border-red-800 hover:bg-red-700 dark:border-cyan-500 dark:bg-cyan-800 dark:hover:border-cyan-400 dark:hover:bg-cyan-600 md:h-8 md:text-base;
-}
-
-.custom-btn.custom-btn__disabled {
-	@apply bg-opacity-50 pointer-events-none dark:bg-opacity-50 border-red-600/50 dark:border-cyan-300/50;
+html {
+	scrollbar-gutter: stable;
+	scrollbar-color: var(--line) transparent;
 }
 
 body {
-	scrollbar-gutter: stable both-edges;
+	background: var(--bg);
+	color: var(--fg);
+	font-family: var(--font-sans);
+	-webkit-font-smoothing: antialiased;
 }
 
-/* width */
-::-webkit-scrollbar {
-	width: 8px;
-	height: 8px;
+:focus-visible {
+	outline: 2px solid var(--accent);
+	outline-offset: 2px;
 }
 
-/* Track */
-::-webkit-scrollbar-track {
-	background: rgb(228 228 231 / 50);
-	border-radius: 100px;
-}
-.dark ::-webkit-scrollbar-track {
-	background: rgb(15 23 42 / 50);
-}
-
-/* Handle */
-::-webkit-scrollbar-thumb {
-	background: rgb(239 68 68 / 50);
-	border: 6px solid rgba(0, 0, 0, 0.2);
-	border-radius: 100px;
+/* Entrada escalonada: marca jerarquia al cargar. Se apaga con reduced motion. */
+@keyframes rise {
+	from {
+		opacity: 0;
+		transform: translateY(14px);
+	}
 }
 
-.dark ::-webkit-scrollbar-thumb {
-	background: rgb(34 211 238 / 50);
-	border: 3px solid rgba(0, 0, 0, 0.2);
+@keyframes shimmer {
+	to {
+		background-position: -200% 0;
+	}
+}
+
+.skeleton {
+	border-radius: 0.5rem;
+	background: var(--surface-2);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.rise {
+		animation: rise 0.6s var(--ease-out-expo) both;
+		animation-delay: calc(var(--i, 0) * 60ms);
+	}
+
+	.skeleton {
+		background: linear-gradient(100deg, var(--surface-2) 40%, var(--line) 50%, var(--surface-2) 60%) 0 0 / 200% 100%;
+		animation: shimmer 1.4s linear infinite;
+	}
 }
