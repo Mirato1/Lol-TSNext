@@ -4,11 +4,12 @@ import { CaretDownIcon, CircleNotchIcon } from '@phosphor-icons/react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import Link from 'next/link';
 import { useState } from 'react';
-import { championIcon, itemIcon, runeIcon, spellIcon } from '@/lib/assets';
+import { championIcon, positionIcon, runeIcon, spellIcon } from '@/lib/assets';
 import { csPerMinute, formatDuration, kdaRatio, multikillLabel, timeAgo } from '@/lib/format';
 import { profileHref, type RegionId } from '@/lib/regions';
-import type { MatchPage, MatchSummary, PlayerLine } from '@/lib/riot/types';
+import type { MatchPage, MatchSummary, PlayerLine, RuneTree } from '@/lib/riot/types';
 import { GameIcon } from '../game-icon';
+import { ItemIcon } from '../item-icon';
 import { MatchDetail } from './match-detail';
 import { StateMessage } from './state-message';
 
@@ -19,9 +20,10 @@ interface MatchHistoryProps {
 	/** Id de cola de Riot, o undefined para todas. */
 	queue: number | undefined;
 	initial: MatchPage;
+	runeTrees: RuneTree[];
 }
 
-export function MatchHistory({ region, puuid, version, queue, initial }: MatchHistoryProps) {
+export function MatchHistory({ region, puuid, version, queue, initial, runeTrees }: MatchHistoryProps) {
 	const [matches, setMatches] = useState(initial.matches);
 	const [nextStart, setNextStart] = useState(initial.nextStart);
 	const [loading, setLoading] = useState(false);
@@ -55,15 +57,30 @@ export function MatchHistory({ region, puuid, version, queue, initial }: MatchHi
 	}
 
 	return (
-		<div className='grid gap-2.5'>
-			<Summary matches={matches} version={version} />
-			<ol className='grid gap-2.5'>
-				{matches.map((match, i) => (
-					<MatchCard key={match.id} match={match} region={region} version={version} index={i % 10} />
-				))}
-			</ol>
+		<div className='grid grid-cols-1 gap-2'>
+			<Summary matches={matches} region={region} version={version} />
+			{groupByDay(matches).map((day) => {
+				const played = day.matches.filter((m) => !m.remake);
+				const won = played.filter((m) => m.me.win).length;
+				return (
+					<section key={day.key} className='grid grid-cols-1 gap-2'>
+						<h3 className='mt-2 flex items-baseline gap-3 px-1 text-xs'>
+							<span className='font-bold capitalize'>{day.label}</span>
+							<span className='text-muted tabular-nums'>
+								{day.matches.length} {day.matches.length === 1 ? 'partida' : 'partidas'} · <span className='text-win'>{won}V</span>{' '}
+								<span className='text-loss'>{played.length - won}D</span>
+							</span>
+						</h3>
+						<ol className='grid grid-cols-1 gap-2'>
+							{day.matches.map((match, i) => (
+								<MatchCard key={match.id} match={match} region={region} version={version} runeTrees={runeTrees} index={i % 10} />
+							))}
+						</ol>
+					</section>
+				);
+			})}
 			{error && (
-				<p role='alert' className='text-center text-sm text-loss'>
+				<p role='alert' className='text-center text-sm font-medium text-accent-hi'>
 					{error}
 				</p>
 			)}
@@ -72,9 +89,9 @@ export function MatchHistory({ region, puuid, version, queue, initial }: MatchHi
 					type='button'
 					onClick={loadMore}
 					disabled={loading}
-					className='mt-1 flex h-11 items-center justify-center gap-2 rounded-lg border border-line bg-surface text-sm font-semibold transition-[border-color,scale] hover:border-accent active:scale-[0.99] disabled:opacity-70'
+					className='panel mt-1 flex h-11 items-center justify-center gap-2 text-xs font-bold tracking-widest uppercase transition-colors hover:border-accent/60 hover:text-accent-hi disabled:opacity-70'
 				>
-					{loading && <CircleNotchIcon size={16} weight='bold' className='animate-spin' />}
+					{loading && <CircleNotchIcon size={15} weight='bold' className='animate-spin' />}
 					{loading ? 'Cargando' : 'Cargar más partidas'}
 				</button>
 			)}
@@ -82,53 +99,168 @@ export function MatchHistory({ region, puuid, version, queue, initial }: MatchHi
 	);
 }
 
-/** Resumen de las partidas cargadas: record, KDA medio y campeones mas usados. */
-function Summary({ matches, version }: { matches: MatchSummary[]; version: string }) {
-	const played = matches.filter((m) => !m.remake);
-	const wins = played.filter((m) => m.me.win).length;
-	const totals = played.reduce(
-		(acc, m) => ({ k: acc.k + m.me.kills, d: acc.d + m.me.deaths, a: acc.a + m.me.assists }),
-		{ k: 0, d: 0, a: 0 },
-	);
-	const games = Math.max(1, played.length);
-	const byChampion = new Map<string, { games: number; wins: number }>();
-	for (const m of played) {
-		const entry = byChampion.get(m.me.champion) ?? { games: 0, wins: 0 };
-		byChampion.set(m.me.champion, { games: entry.games + 1, wins: entry.wins + Number(m.me.win) });
+// Zona horaria fija para que el servidor y el navegador agrupen igual.
+const DAY_KEY = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Argentina/Buenos_Aires' });
+const DAY_LABEL = new Intl.DateTimeFormat('es-AR', {
+	timeZone: 'America/Argentina/Buenos_Aires',
+	weekday: 'long',
+	day: 'numeric',
+	month: 'long',
+});
+
+/** Junta las partidas consecutivas del mismo dia. */
+function groupByDay(matches: MatchSummary[]) {
+	const days: { key: string; label: string; matches: MatchSummary[] }[] = [];
+	for (const match of matches) {
+		const key = DAY_KEY.format(match.endedAt);
+		const last = days.at(-1);
+		if (last && last.key === key) last.matches.push(match);
+		else days.push({ key, label: DAY_LABEL.format(match.endedAt), matches: [match] });
 	}
-	const top = [...byChampion.entries()].sort((a, b) => b[1].games - a[1].games).slice(0, 3);
+	return days;
+}
+
+const POSITIONS = ['TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM', 'UTILITY'] as const;
+const POSITION_NAMES: Record<string, string> = { TOP: 'Top', JUNGLE: 'Jungla', MIDDLE: 'Mid', BOTTOM: 'ADC', UTILITY: 'Soporte' };
+
+const teamDamage = (match: MatchSummary) =>
+	Math.max(1, match.players.filter((p) => p.teamId === match.me.teamId).reduce((sum, p) => sum + p.damage, 0));
+
+/** Resumen de las partidas cargadas, como en los trackers: record, KDA, rendimiento, roles, campeones y companeros. */
+function Summary({ matches, region, version }: { matches: MatchSummary[]; region: RegionId; version: string }) {
+	const played = matches.filter((m) => !m.remake);
+	const games = Math.max(1, played.length);
+	const wins = played.filter((m) => m.me.win).length;
+	const rate = Math.round((wins / games) * 100);
+	const sum = (pick: (m: MatchSummary) => number) => played.reduce((total, m) => total + pick(m), 0);
+	const kills = sum((m) => m.me.kills);
+	const deaths = sum((m) => m.me.deaths);
+	const assists = sum((m) => m.me.assists);
+
+	const tiles = [
+		{ label: 'Participación', value: `${Math.round((sum((m) => m.me.kp) / games) * 100)}%` },
+		{ label: 'Daño del equipo', value: `${Math.round((sum((m) => m.me.damage / teamDamage(m)) / games) * 100)}%` },
+		{ label: 'CS por minuto', value: (sum((m) => m.me.cs / Math.max(1, m.duration / 60)) / games).toFixed(1) },
+		{ label: 'Visión', value: (sum((m) => m.me.vision) / games).toFixed(0) },
+	];
+
+	const byChampion = new Map<string, { games: number; wins: number; k: number; d: number; a: number }>();
+	const byMate = new Map<string, { player: PlayerLine; games: number; wins: number }>();
+	const byPosition = new Map<string, number>();
+	for (const m of played) {
+		const champ = byChampion.get(m.me.champion) ?? { games: 0, wins: 0, k: 0, d: 0, a: 0 };
+		byChampion.set(m.me.champion, {
+			games: champ.games + 1,
+			wins: champ.wins + Number(m.me.win),
+			k: champ.k + m.me.kills,
+			d: champ.d + m.me.deaths,
+			a: champ.a + m.me.assists,
+		});
+		if (m.me.position) byPosition.set(m.me.position, (byPosition.get(m.me.position) ?? 0) + 1);
+		for (const p of m.players) {
+			if (p.teamId !== m.me.teamId || p.puuid === m.me.puuid || !p.name) continue;
+			const mate = byMate.get(p.puuid) ?? { player: p, games: 0, wins: 0 };
+			byMate.set(p.puuid, { player: p, games: mate.games + 1, wins: mate.wins + Number(m.me.win) });
+		}
+	}
+	const champions = [...byChampion.entries()].sort((a, b) => b[1].games - a[1].games).slice(0, 3);
+	const mates = [...byMate.values()].filter((mate) => mate.games >= 2).sort((a, b) => b.games - a.games).slice(0, 4);
+	const positionGames = [...byPosition.values()].reduce((a, b) => a + b, 0);
+
+	// Anillo de winrate: circunferencia de r=26.
+	const ring = 2 * Math.PI * 26;
 
 	return (
-		<div className='flex flex-wrap items-center gap-x-8 gap-y-3 rounded-xl border border-line bg-surface px-4 py-3'>
-			<div>
-				<p className='text-xs text-muted'>Últimas {played.length}</p>
-				<p className='font-mono font-semibold'>
-					<span className='text-win'>{wins}V</span> <span className='text-loss'>{played.length - wins}D</span>
-					<span className='ml-2 text-fg'>{Math.round((wins / games) * 100)}%</span>
-				</p>
+		<div className='panel grid gap-x-8 gap-y-5 p-4 lg:grid-cols-[auto_auto_minmax(0,1fr)]'>
+			<div className='flex items-center gap-4'>
+				<svg viewBox='0 0 64 64' className='size-[4.5rem] -rotate-90' aria-hidden>
+					<circle cx='32' cy='32' r='26' fill='none' strokeWidth='7' className='stroke-loss/50' />
+					<circle
+						cx='32'
+						cy='32'
+						r='26'
+						fill='none'
+						strokeWidth='7'
+						strokeLinecap='round'
+						strokeDasharray={`${(ring * wins) / games} ${ring}`}
+						className='stroke-win'
+					/>
+				</svg>
+				<div>
+					<p className='kicker'>Últimas {played.length}</p>
+					<p className='text-3xl leading-tight font-bold tabular-nums'>{rate}%</p>
+					<p className='text-xs tabular-nums'>
+						<span className='text-win'>{wins}V</span> <span className='text-loss'>{played.length - wins}D</span>
+					</p>
+				</div>
+				<div className='ml-2 border-l border-line pl-5'>
+					<p className='kicker'>KDA</p>
+					<p className='text-xl leading-tight font-bold tabular-nums'>{kdaRatio(kills, deaths, assists)}</p>
+					<p className='text-xs tabular-nums text-muted'>
+						{(kills / games).toFixed(1)} / <span className='text-accent-hi'>{(deaths / games).toFixed(1)}</span> / {(assists / games).toFixed(1)}
+					</p>
+				</div>
 			</div>
-			<div>
-				<p className='text-xs text-muted'>KDA medio</p>
-				<p className='font-mono font-semibold'>
-					{(totals.k / games).toFixed(1)} / <span className='text-loss'>{(totals.d / games).toFixed(1)}</span> /{' '}
-					{(totals.a / games).toFixed(1)}
-					<span className='ml-2 text-muted'>{kdaRatio(totals.k, totals.d, totals.a)}</span>
-				</p>
-			</div>
-			<ul className='ml-auto flex gap-4'>
-				{top.map(([champion, stats]) => (
-					<li key={champion} className='flex items-center gap-2'>
-						<GameIcon src={championIcon(version, champion)} alt={champion} className='size-8 rounded-md' />
-						<p className='font-mono text-xs leading-tight'>
-							<span className='font-semibold'>{Math.round((stats.wins / stats.games) * 100)}%</span>
-							<br />
-							<span className='text-muted'>
-								{stats.wins}V {stats.games - stats.wins}D
-							</span>
-						</p>
-					</li>
+
+			<dl className='grid grid-cols-2 gap-x-6 gap-y-2 self-center sm:grid-cols-4 lg:grid-cols-2'>
+				{tiles.map((tile) => (
+					<div key={tile.label}>
+						<dt className='kicker'>{tile.label}</dt>
+						<dd className='text-lg leading-tight font-bold tabular-nums'>{tile.value}</dd>
+					</div>
 				))}
-			</ul>
+			</dl>
+
+			<div className='grid content-center gap-3'>
+				<ul className='flex flex-wrap gap-x-5 gap-y-2'>
+					{champions.map(([champion, stats]) => (
+						<li key={champion} className='flex items-center gap-2'>
+							<GameIcon src={championIcon(version, champion)} alt={champion} className='size-9 rounded-md' />
+							<p className='text-xs leading-tight tabular-nums'>
+								<span className='text-sm font-bold'>{Math.round((stats.wins / stats.games) * 100)}%</span>
+								<span className='text-muted'>
+									{' '}
+									{stats.wins}V {stats.games - stats.wins}D
+								</span>
+								<br />
+								<span className='text-muted'>{kdaRatio(stats.k, stats.d, stats.a)} KDA</span>
+							</p>
+						</li>
+					))}
+				</ul>
+				{positionGames > 0 && (
+					<ul className='flex gap-3' aria-label='Posiciones jugadas'>
+						{POSITIONS.map((position) => {
+							const share = (byPosition.get(position) ?? 0) / positionGames;
+							return (
+								<li key={position} title={`${POSITION_NAMES[position]}: ${Math.round(share * 100)}%`} className='flex items-center gap-1.5'>
+									<GameIcon src={positionIcon(position)} alt={POSITION_NAMES[position] ?? ''} className={`size-4 bg-transparent ${share ? '' : 'opacity-30'}`} />
+									<span className={`text-xs tabular-nums ${share ? 'font-semibold' : 'text-muted'}`}>{Math.round(share * 100)}%</span>
+								</li>
+							);
+						})}
+					</ul>
+				)}
+			</div>
+
+			{mates.length > 0 && (
+				<div className='flex flex-wrap items-center gap-2 border-t border-line pt-3 lg:col-span-3'>
+					<span className='kicker mr-1'>Jugó con</span>
+					{mates.map(({ player, games: together, wins: won }) => (
+						<Link
+							key={player.puuid}
+							href={profileHref(region, player.name, player.tag)}
+							prefetch={false}
+							className='rounded-full border border-line px-2.5 py-0.5 text-xs transition-colors hover:border-accent-hi/60 hover:text-accent-hi'
+						>
+							<span className='font-semibold'>{player.name}</span>
+							<span className='ml-1.5 text-muted tabular-nums'>
+								{won}V {together - won}D
+							</span>
+						</Link>
+					))}
+				</div>
+			)}
 		</div>
 	);
 }
@@ -137,98 +269,117 @@ interface MatchCardProps {
 	match: MatchSummary;
 	region: RegionId;
 	version: string;
+	runeTrees: RuneTree[];
 	index: number;
 }
 
-function MatchCard({ match, region, version, index }: MatchCardProps) {
+const TONES = {
+	win: {
+		bar: 'bg-win',
+		tint: 'bg-[linear-gradient(90deg,rgb(240_176_106/0.13),transparent_42%)]',
+		text: 'text-win',
+		label: 'Victoria',
+	},
+	loss: {
+		bar: 'bg-loss',
+		tint: 'bg-[linear-gradient(90deg,rgb(194_65_75/0.16),transparent_42%)]',
+		text: 'text-loss',
+		label: 'Derrota',
+	},
+	remake: { bar: 'bg-muted', tint: '', text: 'text-muted', label: 'Remake' },
+} as const;
+
+function MatchCard({ match, region, version, runeTrees, index }: MatchCardProps) {
 	const [open, setOpen] = useState(false);
 	const reduceMotion = useReducedMotion();
 	const { me } = match;
-	const tone = match.remake ? 'remake' : me.win ? 'win' : 'loss';
-	const styles = {
-		win: { bar: 'bg-win', tint: 'bg-win/[0.07]', text: 'text-win', label: 'Victoria' },
-		loss: { bar: 'bg-loss', tint: 'bg-loss/[0.07]', text: 'text-loss', label: 'Derrota' },
-		remake: { bar: 'bg-muted', tint: 'bg-surface', text: 'text-muted', label: 'Remake' },
-	}[tone];
+	const tone = TONES[match.remake ? 'remake' : me.win ? 'win' : 'loss'];
 	const multikill = multikillLabel(match.multikill);
 	const teams = [...new Set(match.players.map((p) => p.teamId))];
+	const bestOfTeam = match.players.filter((p) => p.teamId === me.teamId).every((p) => p.place >= me.place);
+	const standing = me.place === 1 ? 'MVP' : !me.win && bestOfTeam ? 'ACE' : `${me.place}º`;
+	const damageShare = Math.round((me.damage / teamDamage(match)) * 100);
 
 	return (
-		<li
-			style={{ '--i': index } as React.CSSProperties}
-			className={`rise overflow-hidden rounded-xl border border-line ${styles.tint}`}
-		>
-			<div className='flex items-stretch'>
-				<span aria-hidden className={`w-1.5 shrink-0 ${styles.bar}`} />
+		<li style={{ '--i': index } as React.CSSProperties} className='rise panel min-w-0 overflow-hidden'>
+			<div className={`flex items-stretch ${tone.tint}`}>
+				<span aria-hidden className={`w-1 shrink-0 ${tone.bar}`} />
 
-				<div className='grid min-w-0 flex-1 grid-cols-[1fr_auto] items-center gap-x-5 gap-y-3 p-3 sm:p-4 lg:grid-cols-[96px_auto_1fr_auto] wide:grid-cols-[96px_auto_1fr_auto_208px]'>
-					<div className='col-span-2 flex items-baseline gap-x-3 text-xs lg:col-span-1 lg:block lg:space-y-0.5'>
-						<p className={`text-sm font-semibold ${styles.text}`}>{styles.label}</p>
-						<p className='font-medium'>{match.queue}</p>
-						<p className='font-mono text-muted'>{formatDuration(match.duration)}</p>
+				<div className='grid min-w-0 flex-1 grid-cols-1 items-center gap-x-5 gap-y-3 p-3 lg:grid-cols-[100px_auto_auto_minmax(0,1fr)] wide:grid-cols-[100px_auto_auto_minmax(0,1fr)_220px]'>
+					<div className='flex flex-wrap items-baseline gap-x-3 text-xs lg:block lg:space-y-0.5'>
+						<p className={`text-sm font-bold ${tone.text}`}>{tone.label}</p>
+						<p className='flex items-center gap-1.5 font-semibold'>
+							{me.position && <GameIcon src={positionIcon(me.position)} alt={POSITION_NAMES[me.position] ?? ''} className='size-3.5 bg-transparent' />}
+							{match.queue}
+						</p>
+						<p className='text-muted tabular-nums'>{formatDuration(match.duration)}</p>
 						<p className='ml-auto text-muted lg:ml-0' suppressHydrationWarning>
 							{timeAgo(match.endedAt)}
 						</p>
 					</div>
 
-					<div className='flex shrink-0 items-center gap-2.5'>
-						<div className='relative shrink-0'>
-							<GameIcon src={championIcon(version, me.champion)} alt={me.champion} className='size-12 rounded-lg sm:size-14' />
-							<span className='absolute -bottom-1 -right-1 rounded-md bg-bg px-1.5 font-mono text-[11px] leading-5'>{me.level}</span>
+					<div className='flex shrink-0 items-center gap-1.5'>
+						<div className='relative mr-1 shrink-0'>
+							<GameIcon src={championIcon(version, me.champion)} alt={me.champion} className='size-14 rounded-md' />
+							<span className='absolute -right-1 -bottom-1 rounded bg-bg px-1.5 text-[11px] leading-5 font-semibold tabular-nums'>
+								{me.level}
+							</span>
 						</div>
 						<div className='grid gap-1'>
 							{me.spells.map((spell, i) => (
-								<GameIcon key={i} src={spell && spellIcon(version, spell)} alt='' className='size-[1.375rem] rounded-md sm:size-6' />
+								<GameIcon key={i} src={spell && spellIcon(version, spell)} alt='' className='size-[1.625rem] rounded' />
 							))}
 						</div>
 						<div className='grid gap-1'>
-							<GameIcon src={me.keystone && runeIcon(me.keystone)} alt='' className='size-[1.375rem] rounded-full sm:size-6' />
-							<GameIcon
-								src={me.subStyle && runeIcon(me.subStyle)}
-								alt=''
-								className='size-[1.375rem] rounded-full bg-transparent p-0.5 sm:size-6'
-							/>
+							<GameIcon src={me.keystone && runeIcon(me.keystone)} alt='' className='size-[1.625rem] rounded-full bg-black/50' />
+							<GameIcon src={me.subStyle && runeIcon(me.subStyle)} alt='' className='size-[1.625rem] rounded-full bg-transparent p-1' />
 						</div>
-						<div className='ml-1.5'>
-							<p className='font-mono text-lg font-semibold leading-tight tracking-tight'>
+					</div>
+
+					<div className='flex items-center gap-5'>
+						<div>
+							<p className='text-xl leading-tight font-bold whitespace-nowrap tabular-nums'>
 								{me.kills}
-								<span className='px-0.5 font-normal text-muted'>/</span>
-								<span className='text-loss'>{me.deaths}</span>
-								<span className='px-0.5 font-normal text-muted'>/</span>
+								<span className='px-1 font-normal text-muted'>/</span>
+								<span className='text-accent-hi'>{me.deaths}</span>
+								<span className='px-1 font-normal text-muted'>/</span>
 								{me.assists}
 							</p>
-							<p className='font-mono text-xs text-muted'>{kdaRatio(me.kills, me.deaths, me.assists)} KDA</p>
+							<p className='text-xs text-muted tabular-nums'>{kdaRatio(me.kills, me.deaths, me.assists)} KDA</p>
+						</div>
+						<div className='text-xs leading-relaxed whitespace-nowrap tabular-nums'>
+							<p>
+								<span className='font-semibold'>{Math.round(me.kp * 100)}%</span> <span className='text-muted'>KP</span>
+							</p>
+							<p>
+								<span className='font-semibold'>{me.cs}</span> <span className='text-muted'>CS ({csPerMinute(me.cs, match.duration)})</span>
+							</p>
+							<p>
+								<span className='font-semibold'>{damageShare}%</span> <span className='text-muted'>daño</span>
+							</p>
 						</div>
 					</div>
 
-					<div className='text-right font-mono text-xs leading-relaxed whitespace-nowrap lg:text-left'>
-						<p>
-							<span className='font-semibold'>{Math.round(me.kp * 100)}%</span> <span className='text-muted'>KP</span>
-						</p>
-						<p>
-							<span className='font-semibold'>{me.cs}</span>{' '}
-							<span className='text-muted'>CS ({csPerMinute(me.cs, match.duration)})</span>
-						</p>
-						{multikill ? (
-							<p>
-								<span className='rounded-md bg-fg px-1.5 py-0.5 font-sans font-semibold text-bg'>{multikill}</span>
-							</p>
-						) : (
-							<p>
-								<span className='font-semibold'>{me.vision}</span> <span className='text-muted'>visión</span>
-							</p>
-						)}
-					</div>
-
-					<div className='col-span-2 flex gap-1 lg:col-span-1'>
-						{me.items.map((item, i) => (
-							<GameIcon
-								key={i}
-								src={item ? itemIcon(version, item) : null}
-								alt=''
-								className={`size-7 sm:size-8 ${i === 6 ? 'ml-1 rounded-full' : 'rounded-md'}`}
-							/>
-						))}
+					<div className='grid min-w-0 gap-2'>
+						<div className='flex gap-1'>
+							{me.items.map((item, i) => (
+								<ItemIcon key={i} version={version} id={item} className={`size-7 ${i === 6 ? 'ml-1 rounded-full' : 'rounded'}`} />
+							))}
+						</div>
+						<ul className='flex flex-wrap gap-1 text-[11px] leading-5 font-bold'>
+							{!match.remake && (
+								<li
+									title='Puesto según el puntaje de la partida'
+									className={`rounded px-1.5 ${
+										standing === 'MVP' ? 'bg-ember text-bg' : standing === 'ACE' ? 'bg-accent text-white' : 'bg-fg/10 text-fg/80'
+									}`}
+								>
+									{standing}
+								</li>
+							)}
+							{multikill && <li className='rounded bg-accent px-1.5 text-white'>{multikill}</li>}
+							{me.firstBlood && <li className='rounded bg-fg/10 px-1.5 text-fg/80'>Primera sangre</li>}
+						</ul>
 					</div>
 
 					<div className='hidden grid-cols-2 gap-x-3 wide:grid'>
@@ -248,11 +399,11 @@ function MatchCard({ match, region, version, index }: MatchCardProps) {
 				<button
 					type='button'
 					aria-expanded={open}
-					aria-label={open ? 'Ocultar detalle de la partida' : 'Ver detalle de la partida'}
+					aria-label={open ? 'Ocultar detalle de la partida' : 'Ver detalle y runas de la partida'}
 					onClick={() => setOpen((value) => !value)}
-					className='grid w-10 shrink-0 place-items-end justify-center border-l border-line pb-3 text-muted transition-colors hover:bg-surface-2 hover:text-fg'
+					className='grid w-9 shrink-0 place-items-center border-l border-line text-muted transition-colors hover:bg-fg/5 hover:text-fg'
 				>
-					<CaretDownIcon size={16} weight='bold' className={`transition-transform duration-300 ${open ? 'rotate-180' : ''}`} />
+					<CaretDownIcon size={15} weight='bold' className={`transition-transform duration-300 ${open ? 'rotate-180' : ''}`} />
 				</button>
 			</div>
 
@@ -266,7 +417,7 @@ function MatchCard({ match, region, version, index }: MatchCardProps) {
 						transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
 						className='overflow-hidden'
 					>
-						<MatchDetail match={match} region={region} version={version} />
+						<MatchDetail match={match} region={region} version={version} runeTrees={runeTrees} />
 					</motion.div>
 				)}
 			</AnimatePresence>
@@ -282,7 +433,7 @@ function Roster({ player, isMe, region, version }: { player: PlayerLine; isMe: b
 				<Link
 					href={profileHref(region, player.name, player.tag)}
 					prefetch={false}
-					className={`truncate text-xs hover:text-accent hover:underline ${isMe ? 'font-semibold text-fg' : 'text-muted'}`}
+					className={`truncate text-xs transition-colors hover:text-accent-hi ${isMe ? 'font-bold text-fg' : 'text-muted'}`}
 				>
 					{player.name}
 				</Link>

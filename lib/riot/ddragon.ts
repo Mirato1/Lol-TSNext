@@ -1,5 +1,6 @@
 import 'server-only';
 import { cache } from 'react';
+import type { ItemInfo, RuneTree } from './types';
 
 const BASE = 'https://ddragon.leagueoflegends.com';
 const FALLBACK_VERSION = '16.24.1';
@@ -29,15 +30,16 @@ export const getSpellMap = cache(async (version: string): Promise<Map<number, st
 	return new Map(Object.values(json.data).map((spell) => [Number(spell.key), spell.id]));
 });
 
-interface RuneTree {
+interface RawRuneTree {
 	id: number;
+	name: string;
 	icon: string;
-	slots: { runes: { id: number; icon: string }[] }[];
+	slots: { runes: { id: number; name: string; icon: string; shortDesc: string }[] }[];
 }
 
 /** Id de runa o de rama a la ruta de su icono. */
 export const getRuneMap = cache(async (version: string): Promise<Map<number, string>> => {
-	const trees = await getJson<RuneTree[]>(`${BASE}/cdn/${version}/data/en_US/runesReforged.json`, false);
+	const trees = await getJson<RawRuneTree[]>(`${BASE}/cdn/${version}/data/es_AR/runesReforged.json`, false);
 	const map = new Map<number, string>();
 	for (const tree of trees) {
 		map.set(tree.id, tree.icon);
@@ -53,4 +55,51 @@ export const getChampionMap = cache(async (version: string): Promise<Map<number,
 		false,
 	);
 	return new Map(Object.values(json.data).map((champ) => [Number(champ.key), { id: champ.id, name: champ.name }]));
+});
+
+/** Arboles de runas completos (todas las opciones de cada fila), para la vista detallada. */
+export const getRuneTrees = cache(async (version: string): Promise<RuneTree[]> => {
+	const trees = await getJson<RawRuneTree[]>(`${BASE}/cdn/${version}/data/es_AR/runesReforged.json`, false);
+	const plain = (html: string) => html.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
+	return trees.map((tree) => ({
+		id: tree.id,
+		name: tree.name,
+		icon: tree.icon,
+		slots: tree.slots.map((slot) =>
+			slot.runes.map((rune) => ({ id: rune.id, name: rune.name, icon: rune.icon, desc: plain(rune.shortDesc) })),
+		),
+	}));
+});
+
+/** Pasa el HTML de Data Dragon a texto plano con saltos de linea. */
+const plainText = (html: string) =>
+	html
+		.replace(/<br\s*\/?>/gi, '\n')
+		.replace(/<\/(stats|mainText|li|passive|active)>/gi, '\n')
+		.replace(/<[^>]+>/g, '')
+		.replace(/[ \t]+/g, ' ')
+		.replace(/\n\s*\n+/g, '\n')
+		.trim();
+
+/** Todos los objetos del parche, compactos, para los tooltips. */
+export const getItemMap = cache(async (version: string): Promise<Record<string, ItemInfo>> => {
+	const json = await getJson<{ data: Record<string, { name: string; description: string; gold: { total: number } }> }>(
+		`${BASE}/cdn/${version}/data/es_AR/item.json`,
+		false,
+	);
+	const items: Record<string, ItemInfo> = {};
+	for (const [id, item] of Object.entries(json.data)) {
+		items[id] = { name: plainText(item.name), desc: plainText(item.description).slice(0, 520), gold: item.gold.total };
+	}
+	return items;
+});
+
+/** Las cuatro habilidades (Q W E R) de un campeon. */
+export const getChampionSpells = cache(async (version: string, champion: string): Promise<{ name: string; icon: string }[]> => {
+	const json = await getJson<{ data: Record<string, { spells: { name: string; image: { full: string } }[] }> }>(
+		`${BASE}/cdn/${version}/data/es_AR/champion/${champion}.json`,
+		false,
+	);
+	const spells = Object.values(json.data)[0]?.spells ?? [];
+	return spells.map((spell) => ({ name: spell.name, icon: spell.image.full }));
 });

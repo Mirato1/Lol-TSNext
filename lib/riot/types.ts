@@ -27,6 +27,7 @@ export interface RiotMastery {
 	championId: number;
 	championLevel: number;
 	championPoints: number;
+	lastPlayTime: number;
 }
 
 export interface RiotPerkStyle {
@@ -43,6 +44,8 @@ export interface RiotParticipant {
 	championName: string;
 	champLevel: number;
 	teamId: number;
+	teamPosition?: string;
+	firstBloodKill?: boolean;
 	win: boolean;
 	kills: number;
 	deaths: number;
@@ -65,7 +68,7 @@ export interface RiotParticipant {
 	item4: number;
 	item5: number;
 	item6: number;
-	perks?: { styles: RiotPerkStyle[] };
+	perks?: { styles: RiotPerkStyle[]; statPerks?: { offense: number; flex: number; defense: number } };
 }
 
 export interface RiotTeam {
@@ -114,6 +117,35 @@ export interface PlayerLine {
 	/** Rutas de icono relativas a cdn/img. */
 	keystone: string | null;
 	subStyle: string | null;
+	/** TOP, JUNGLE, MIDDLE, BOTTOM, UTILITY o vacio si el modo no tiene posiciones. */
+	position: string;
+	firstBlood: boolean;
+	/** Pagina de runas completa, por id. */
+	runes: RunePage | null;
+	/** Puesto entre los diez jugadores segun el puntaje de la partida (1 es el mejor). */
+	place: number;
+}
+
+export interface RunePage {
+	primaryStyle: number;
+	primary: number[];
+	subStyle: number;
+	sub: number[];
+	shards: number[];
+}
+
+/** Arbol de runas listo para dibujar. */
+export interface RuneTree {
+	id: number;
+	name: string;
+	icon: string;
+	slots: { id: number; name: string; icon: string; desc: string }[][];
+}
+
+export interface LiveGame {
+	champion: string;
+	queue: string;
+	startedAt: number;
 }
 
 export interface TeamLine {
@@ -161,4 +193,21 @@ export interface MasteryInfo {
 	name: string;
 	level: number;
 	points: number;
+	lastPlayed: number;
+}
+
+/** Nombre, descripcion en texto plano y precio de un objeto, para el tooltip. */
+export interface ItemInfo {
+	name: string;
+	desc: string;
+	gold: number;
+}
+
+/** Como armo su partida un jugador: compras por minuto y orden de habilidades. */
+export interface BuildInfo {
+	purchases: { minute: number; items: number[] }[];
+	/** Habilidad subida en cada nivel: 1 Q, 2 W, 3 E, 4 R. */
+	skills: number[];
+	/** Las cuatro habilidades del campeon, en orden Q W E R. */
+	spells: { name: string; icon: string }[];
 }

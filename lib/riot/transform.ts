@@ -13,6 +13,7 @@ function toPlayerLine(p: RiotParticipant, teamKills: number, { spells, runes }: 
 	const primary = p.perks?.styles.find((style) => style.description === 'primaryStyle');
 	const sub = p.perks?.styles.find((style) => style.description === 'subStyle');
 	const keystoneId = primary?.selections[0]?.perk;
+	const shards = p.perks?.statPerks;
 
 	return {
 		puuid: p.puuid,
@@ -36,6 +37,19 @@ function toPlayerLine(p: RiotParticipant, teamKills: number, { spells, runes }: 
 		spells: [spells.get(p.summoner1Id) ?? null, spells.get(p.summoner2Id) ?? null],
 		keystone: (keystoneId !== undefined && runes.get(keystoneId)) || null,
 		subStyle: (sub && runes.get(sub.style)) || null,
+		position: p.teamPosition ?? '',
+		firstBlood: p.firstBloodKill === true,
+		runes:
+			primary && sub
+				? {
+						primaryStyle: primary.style,
+						primary: primary.selections.map((s) => s.perk),
+						subStyle: sub.style,
+						sub: sub.selections.map((s) => s.perk),
+						shards: shards ? [shards.offense, shards.flex, shards.defense] : [],
+					}
+				: null,
+		place: 0,
 	};
 }
 
@@ -54,6 +68,11 @@ export function summarizeMatch(match: RiotMatch, puuid: string, lookups: Lookups
 	}
 
 	const players = participants.map((p) => toPlayerLine(p, killsByTeam.get(p.teamId) ?? 0, lookups));
+
+	// Puntaje propio para ordenar a los diez: pelea, daño, vision y farmeo. No es una metrica de Riot.
+	const score = (p: PlayerLine) =>
+		p.kills * 3 + p.assists * 1.5 - p.deaths * 2.5 + p.damage / 1500 + p.vision * 0.15 + p.cs * 0.03 + p.kp * 10;
+	[...players].sort((a, b) => score(b) - score(a)).forEach((p, i) => (p.place = i + 1));
 	const me = players.find((p) => p.puuid === puuid);
 	if (!me) return null;
 

@@ -50,16 +50,16 @@ export function RecentSearches() {
 	if (visits.length === 0) return null;
 
 	return (
-		<div className='mt-5 flex flex-wrap items-center gap-2'>
-			<span className='text-sm text-muted'>Recientes</span>
+		<div className='mt-4 flex flex-wrap items-center gap-2'>
+			<span className='kicker'>Recientes</span>
 			{visits.map((visit) => (
 				<Link
 					key={`${visit.region}:${visit.gameName}#${visit.tagLine}`}
 					href={profileHref(visit.region, visit.gameName, visit.tagLine)}
-					className='rounded-lg border border-line bg-surface px-2.5 py-1 text-sm transition-colors hover:border-accent'
+					className='rounded-full border border-line-strong bg-panel-solid/70 px-3 py-1 text-sm font-medium backdrop-blur-md transition-colors hover:border-accent-hi/70 hover:text-accent-hi'
 				>
 					{visit.gameName}
-					<span className='ml-1.5 font-mono text-xs text-muted'>{REGIONS[visit.region].label}</span>
+					<span className='ml-1.5 text-[10px] font-semibold text-muted'>{REGIONS[visit.region].label}</span>
 				</Link>
 			))}
 		</div>

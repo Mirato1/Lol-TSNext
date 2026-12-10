@@ -54,33 +54,32 @@ export function SearchForm({ variant, region }: SearchFormProps) {
 		startTransition(() => router.push(profileHref(target, riotId.gameName, riotId.tagLine)));
 	}
 
-	const height = hero ? 'h-12' : 'h-9';
-
 	return (
 		<form onSubmit={onSubmit} noValidate className={hero ? 'w-full max-w-xl' : 'w-72 lg:w-80'}>
-			<label htmlFor={inputId} className={hero ? 'mb-2 block text-sm font-medium text-fg' : 'sr-only'}>
+			<label htmlFor={inputId} className={hero ? 'kicker mb-2 block' : 'sr-only'}>
 				Buscar jugador por Riot ID
 			</label>
 			<div
-				className={`flex items-center rounded-lg border bg-surface transition-colors focus-within:border-accent ${
-					error ? 'border-loss' : 'border-line'
-				} ${height}`}
+				className={`flex items-stretch rounded-lg border bg-panel-solid/80 backdrop-blur-md transition-[border-color,box-shadow] focus-within:border-accent-hi/70 focus-within:shadow-[0_0_0_4px_rgb(207_47_42/0.18)] ${
+					error ? 'border-loss' : 'border-line-strong'
+				} ${hero ? 'h-14 p-1.5' : 'h-9 p-1'}`}
 			>
 				<select
 					name='region'
 					aria-label='Servidor'
 					ref={selectRef}
 					defaultValue='las'
-					className={`h-full cursor-pointer rounded-l-lg border-r border-line bg-transparent font-mono font-medium text-fg outline-none ${
-						hero ? 'px-3 text-sm' : 'px-2 text-xs'
+					className={`cursor-pointer rounded-md bg-transparent font-semibold text-fg outline-none hover:bg-panel-2 ${
+						hero ? 'px-2 text-sm' : 'px-1 text-xs'
 					}`}
 				>
 					{REGION_IDS.map((id) => (
-						<option key={id} value={id} className='bg-surface text-fg'>
+						<option key={id} value={id} className='bg-panel-solid text-fg'>
 							{REGIONS[id].label}
 						</option>
 					))}
 				</select>
+				<span aria-hidden className='mx-1 my-1.5 w-px bg-line-strong' />
 				<input
 					id={inputId}
 					name='riotId'
@@ -91,28 +90,21 @@ export function SearchForm({ variant, region }: SearchFormProps) {
 					aria-invalid={error ? true : undefined}
 					aria-describedby={error ? `${inputId}-error` : undefined}
 					onChange={() => error && setError(null)}
-					className={`h-full min-w-0 flex-1 bg-transparent text-fg outline-none placeholder:text-muted ${
-						hero ? 'px-4 text-base' : 'px-3 text-sm'
+					className={`min-w-0 flex-1 bg-transparent text-fg outline-none placeholder:text-muted ${
+						hero ? 'px-3 text-lg' : 'px-2 text-sm'
 					}`}
 				/>
-				<button
-					type='submit'
-					disabled={pending}
-					aria-label={hero ? undefined : 'Buscar'}
-					className={`m-1 flex h-[calc(100%-0.5rem)] items-center gap-2 rounded-md bg-accent font-semibold text-accent-fg transition-transform active:scale-[0.97] disabled:opacity-70 ${
-						hero ? 'px-5 text-sm' : 'px-2.5'
-					}`}
-				>
+				<button type='submit' disabled={pending} aria-label={hero ? undefined : 'Buscar'} className={`btn shrink-0 ${hero ? 'px-5 text-sm' : 'px-2'}`}>
 					{pending ? (
-						<CircleNotchIcon size={16} weight='bold' className='animate-spin' />
+						<CircleNotchIcon size={hero ? 16 : 14} weight='bold' className='animate-spin' />
 					) : (
-						<MagnifyingGlassIcon size={16} weight='bold' />
+						<MagnifyingGlassIcon size={hero ? 16 : 14} weight='bold' />
 					)}
 					{hero && <span>Buscar</span>}
 				</button>
 			</div>
 			{error && (
-				<p id={`${inputId}-error`} role='alert' className='mt-2 text-sm text-loss'>
+				<p id={`${inputId}-error`} role='alert' className='mt-2 text-sm font-medium text-accent-hi'>
 					{error}
 				</p>
 			)}

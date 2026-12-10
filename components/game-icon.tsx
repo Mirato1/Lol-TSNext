@@ -13,14 +13,14 @@ interface GameIconProps {
  * (sin pasar cientos de imagenes por el optimizador). Sin src dibuja el hueco vacio.
  */
 export function GameIcon({ src, alt, className, eager = false }: GameIconProps) {
-	if (!src) return <span aria-hidden className={`block shrink-0 bg-surface-2 ${className}`} />;
+	if (!src) return <span aria-hidden className={`block shrink-0 bg-fg/[0.06] ${className}`} />;
 	return (
 		<img
 			src={src}
 			alt={alt}
 			loading={eager ? 'eager' : 'lazy'}
 			decoding='async'
-			className={`block max-w-none shrink-0 bg-surface-2 object-cover ${className}`}
+			className={`block max-w-none shrink-0 bg-fg/[0.06] object-cover ${className}`}
 		/>
 	);
 }

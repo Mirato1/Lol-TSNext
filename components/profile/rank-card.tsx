@@ -12,30 +12,41 @@ interface RankCardProps {
 }
 
 export function RankCard({ title, rank, unavailable }: RankCardProps) {
+	const games = rank ? rank.wins + rank.losses : 0;
+
 	return (
-		<section className='rounded-xl border border-line bg-surface p-4'>
-			<h2 className='text-sm font-medium text-muted'>{title}</h2>
-			{rank ? (
-				<div className='mt-3 flex items-center gap-3'>
-					<GameIcon src={tierCrest(rank.tier)} alt='' eager className='size-14 bg-transparent object-contain' />
-					<div className='min-w-0 flex-1'>
-						<p className='flex items-center gap-1.5 font-semibold'>
-							{tierLabel(rank.tier, rank.division)}
-							{rank.hotStreak && (
-								<FireIcon size={16} weight='fill' className='text-accent' aria-label='En racha de victorias' />
-							)}
-						</p>
-						<p className='font-mono text-sm text-muted'>{rank.lp} LP</p>
+		<section className='panel p-4'>
+			<div className='flex items-center justify-between'>
+				<h2 className='kicker'>{title}</h2>
+				{!rank && <p className='text-sm text-muted'>{unavailable ? 'No disponible' : 'Sin clasificar'}</p>}
+			</div>
+			{rank && (
+				<>
+					<div className='mt-3 flex items-center gap-3'>
+						<GameIcon src={tierCrest(rank.tier)} alt='' eager className='size-16 bg-transparent object-contain' />
+						<div className='min-w-0 flex-1'>
+							<p className='flex items-center gap-1.5 text-xl leading-tight font-bold'>
+								{tierLabel(rank.tier, rank.division)}
+								{rank.hotStreak && <FireIcon size={16} weight='fill' className='text-ember' aria-label='En racha de victorias' />}
+							</p>
+							<p className='text-sm text-muted tabular-nums'>{rank.lp} LP</p>
+						</div>
+						<div className='text-right'>
+							<p className='text-2xl leading-none font-bold tabular-nums'>
+								{winRate(rank.wins, rank.losses)}
+								<span className='text-sm text-muted'>%</span>
+							</p>
+							<p className='mt-1 text-xs text-muted tabular-nums'>
+								{rank.wins}V {rank.losses}D
+							</p>
+						</div>
 					</div>
-					<div className='text-right font-mono text-sm'>
-						<p className='font-semibold'>{winRate(rank.wins, rank.losses)}%</p>
-						<p className='text-muted'>
-							<span className='text-win'>{rank.wins}V</span> <span className='text-loss'>{rank.losses}D</span>
-						</p>
+					{/* Una sola barra partida en dos: lo ganado y lo perdido. */}
+					<div className='mt-3 flex h-1 gap-0.5 overflow-hidden rounded-full'>
+						<div className='bg-win' style={{ width: `${(rank.wins / Math.max(1, games)) * 100}%` }} />
+						<div className='flex-1 bg-loss/70' />
 					</div>
-				</div>
-			) : (
-				<p className='mt-3 text-sm text-muted'>{unavailable ? 'No disponible por ahora' : 'Sin clasificar'}</p>
+				</>
 			)}
 		</section>
 	);

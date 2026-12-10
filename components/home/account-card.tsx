@@ -5,75 +5,88 @@ import { profileIcon, tierCrest } from '@/lib/assets';
 import { tierLabel, winRate } from '@/lib/format';
 import { REGIONS, profileHref } from '@/lib/regions';
 import type { PlayerOverview } from '@/lib/riot/api';
+import type { MatchSummary } from '@/lib/riot/types';
 import { GameIcon } from '../game-icon';
+import { LiveBadge } from '../live-badge';
 
 interface AccountCardProps {
 	account: TrackedAccount;
 	overview: PlayerOverview | null;
+	matches: MatchSummary[];
 	version: string;
 	index: number;
 }
 
-/** Tarjeta de una cuenta propia en el home: rango en vivo y acceso al perfil. */
-export function AccountCard({ account, overview, version, index }: AccountCardProps) {
+/** Tarjeta de una cuenta propia en el home: rango en vivo, racha reciente y acceso al perfil. */
+export function AccountCard({ account, overview, matches, version, index }: AccountCardProps) {
 	// Muestra Solo/Duo; si no esta clasificado ahi, cae a Flex.
 	const ranks = overview?.ranks;
 	const rank = ranks?.solo ?? ranks?.flex ?? null;
 	const queue = ranks?.solo ? 'Solo/Duo' : 'Flex';
+	const recent = matches.filter((m) => !m.remake).slice(0, 10);
 
 	return (
 		<Link
 			href={profileHref(account.region, account.gameName, account.tagLine)}
-			style={{ '--i': index + 3 } as React.CSSProperties}
-			className='rise group flex flex-col gap-5 rounded-xl border border-line bg-surface/90 p-5 backdrop-blur-sm transition-[border-color,translate] duration-300 hover:-translate-y-0.5 hover:border-accent'
+			style={{ '--i': index + 4 } as React.CSSProperties}
+			className='rise panel group relative flex flex-col gap-4 overflow-hidden p-4 transition-[border-color,translate,box-shadow] duration-300 ease-out-expo hover:-translate-y-1 hover:border-accent/60 hover:shadow-[0_18px_50px_-18px_rgb(207_47_42/0.55)]'
 		>
-			<div className='flex items-center gap-4'>
+			<div className='flex items-center gap-3.5'>
 				<GameIcon
 					src={overview ? profileIcon(version, overview.summoner.profileIconId) : null}
 					alt=''
 					eager
-					className='size-14 rounded-lg'
+					className='size-12 rounded-md ring-1 ring-line-strong'
 				/>
 				<div className='min-w-0 flex-1'>
-					<p className='truncate text-lg font-semibold'>
+					<p className='truncate text-xl leading-tight font-bold'>
 						{account.gameName}
-						<span className='font-normal text-muted'> #{account.tagLine}</span>
+						<span className='ml-1 text-sm font-medium text-muted'>#{account.tagLine}</span>
 					</p>
-					<p className='text-sm text-muted'>
-						<span className='font-mono font-medium text-fg'>{REGIONS[account.region].label}</span>
+					<p className='text-xs text-muted'>
+						<span className='font-semibold text-fg/80'>{REGIONS[account.region].label}</span>
 						{overview && <span> · Nivel {overview.summoner.summonerLevel}</span>}
 					</p>
 				</div>
 				<ArrowUpRightIcon
-					size={20}
+					size={18}
 					weight='bold'
-					className='shrink-0 text-muted transition-[color,translate] duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-accent'
+					className='shrink-0 text-muted transition-[color,translate] duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-accent-hi'
 				/>
 			</div>
 
-			{!overview ? (
-				<p className='text-sm text-muted'>Sin datos en este momento. Entrá al perfil para reintentar.</p>
-			) : rank ? (
-				<div className='flex items-center gap-4'>
-					<GameIcon src={tierCrest(rank.tier)} alt='' eager className='size-12 bg-transparent object-contain' />
-					<div className='flex-1'>
-						<p className='font-semibold'>{tierLabel(rank.tier, rank.division)}</p>
-						<p className='text-sm text-muted'>
-							<span className='font-mono'>{rank.lp} LP</span> en {queue}
-						</p>
-					</div>
-					<div className='text-right font-mono text-sm'>
-						<p className='font-semibold'>{winRate(rank.wins, rank.losses)}% WR</p>
-						<p className='text-muted'>
-							<span className='text-win'>{rank.wins}V</span> <span className='text-loss'>{rank.losses}D</span>
-						</p>
-					</div>
+			{overview?.live && (
+				<div>
+					<LiveBadge live={overview.live} />
 				</div>
-			) : (
-				<p className='text-sm text-muted'>
-					{overview.ranks ? 'Sin clasificar esta temporada.' : 'Rango no disponible por ahora.'}
-				</p>
 			)}
+
+			<div className='flex items-end justify-between gap-4'>
+				{!overview ? (
+					<p className='text-sm text-muted'>Sin datos por ahora</p>
+				) : rank ? (
+					<div className='flex items-center gap-2.5'>
+						<GameIcon src={tierCrest(rank.tier)} alt='' eager className='size-10 bg-transparent object-contain' />
+						<div>
+							<p className='leading-tight font-bold'>{tierLabel(rank.tier, rank.division)}</p>
+							<p className='text-xs text-muted'>
+								{rank.lp} LP · {winRate(rank.wins, rank.losses)}% · {queue}
+							</p>
+						</div>
+					</div>
+				) : (
+					<p className='text-sm text-muted'>{overview.ranks ? 'Sin clasificar' : 'Rango no disponible'}</p>
+				)}
+
+				{/* Racha: un bloque por partida, la mas nueva a la izquierda. */}
+				{recent.length > 0 && (
+					<ol aria-label='Últimas partidas' className='flex gap-[3px]'>
+						{recent.map((m) => (
+							<li key={m.id} title={m.me.win ? 'Victoria' : 'Derrota'} className={`h-6 w-1.5 rounded-full ${m.me.win ? 'bg-win' : 'bg-loss/70'}`} />
+						))}
+					</ol>
+				)}
+			</div>
 		</Link>
 	);
 }

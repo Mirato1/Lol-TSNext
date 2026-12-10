@@ -1,9 +1,12 @@
 import 'server-only';
 import { REGIONS, type RegionId } from '../regions';
 import { riotFetch } from './client';
-import { getChampionMap, getRuneMap, getSpellMap, getVersion } from './ddragon';
+import { getChampionMap, getChampionSpells, getRuneMap, getSpellMap, getVersion } from './ddragon';
 import { summarizeMatch } from './transform';
+import { queueName } from '../queues';
 import type {
+	BuildInfo,
+	LiveGame,
 	MasteryInfo,
 	MatchPage,
 	MatchSummary,
@@ -58,7 +61,7 @@ export async function getRanks(region: RegionId, puuid: string): Promise<{ solo:
 	return { solo: pick('RANKED_SOLO_5x5'), flex: pick('RANKED_FLEX_SR') };
 }
 
-export async function getMasteries(region: RegionId, puuid: string, count = 3): Promise<MasteryInfo[]> {
+export async function getMasteries(region: RegionId, puuid: string, count = 5): Promise<MasteryInfo[]> {
 	const [masteries, version] = await Promise.all([
 		riotFetch<RiotMastery[]>(
 			REGIONS[region].platform,
@@ -67,12 +70,35 @@ export async function getMasteries(region: RegionId, puuid: string, count = 3): 
 		),
 		getVersion(),
 	]);
+	return toMasteryInfo(masteries, version);
+}
+
+async function toMasteryInfo(masteries: RiotMastery[], version: string): Promise<MasteryInfo[]> {
 	const champions = await getChampionMap(version);
 	return masteries.flatMap((mastery) => {
 		const champion = champions.get(mastery.championId);
 		if (!champion) return [];
-		return [{ champion: champion.id, name: champion.name, level: mastery.championLevel, points: mastery.championPoints }];
+		return [
+			{
+				champion: champion.id,
+				name: champion.name,
+				level: mastery.championLevel,
+				points: mastery.championPoints,
+				lastPlayed: mastery.lastPlayTime,
+			},
+		];
 	});
+}
+
+/** Maestria de todos los campeones del jugador, de mayor a menor. */
+export async function getAllMasteries(region: RegionId, puuid: string): Promise<MasteryInfo[]> {
+	const [masteries, version] = await Promise.all([
+		riotFetch<RiotMastery[]>(REGIONS[region].platform, `/lol/champion-mastery/v4/champion-masteries/by-puuid/${puuid}`, {
+			revalidate: HOUR,
+		}),
+		getVersion(),
+	]);
+	return toMasteryInfo(masteries, version);
 }
 
 export async function getMatchPage(region: RegionId, puuid: string, start = 0, queue?: number): Promise<MatchPage> {
@@ -109,6 +135,7 @@ export async function getMatchPage(region: RegionId, puuid: string, start = 0, q
 
 export interface PlayerOverview {
 	summoner: RiotSummoner;
+	live: LiveGame | null;
 	/** null si la consulta de rango fallo (distinto de "sin clasificar"). */
 	ranks: { solo: RankInfo | null; flex: RankInfo | null } | null;
 	masteries: MasteryInfo[];
@@ -116,10 +143,94 @@ export interface PlayerOverview {
 
 /** Perfil, rango y maestrias en paralelo. Solo el perfil es obligatorio. */
 export async function getOverview(region: RegionId, puuid: string): Promise<PlayerOverview> {
-	const [summoner, ranks, masteries] = await Promise.all([
+	const [summoner, live, ranks, masteries] = await Promise.all([
 		getSummoner(region, puuid),
+		getLiveGame(region, puuid),
 		getRanks(region, puuid).catch(() => null),
 		getMasteries(region, puuid).catch(() => []),
 	]);
-	return { summoner, ranks, masteries };
+	return { summoner, live, ranks, masteries };
+}
+
+interface RiotActiveGame {
+	gameQueueConfigId: number;
+	gameMode: string;
+	gameStartTime: number;
+	participants: { puuid: string; championId: number }[];
+}
+
+/** Partida en curso del jugador, o null si no esta jugando (o si la key no tiene acceso a spectator). */
+export async function getLiveGame(region: RegionId, puuid: string): Promise<LiveGame | null> {
+	try {
+		const [game, version] = await Promise.all([
+			riotFetch<RiotActiveGame>(REGIONS[region].platform, `/lol/spectator/v5/active-games/by-summoner/${puuid}`, {
+				revalidate: MINUTE,
+				tags: [playerTag(puuid)],
+			}),
+			getVersion(),
+		]);
+		const champions = await getChampionMap(version);
+		const self = game.participants.find((p) => p.puuid === puuid);
+		return {
+			champion: (self && champions.get(self.championId)?.id) || '',
+			queue: queueName(game.gameQueueConfigId, game.gameMode),
+			startedAt: game.gameStartTime,
+		};
+	} catch {
+		return null;
+	}
+}
+
+interface RiotTimeline {
+	info: {
+		participants: { participantId: number; puuid: string }[];
+		frames: {
+			events: {
+				type: string;
+				timestamp: number;
+				participantId?: number;
+				itemId?: number;
+				beforeId?: number;
+				skillSlot?: number;
+				levelUpType?: string;
+			}[];
+		}[];
+	};
+}
+
+/** Compras por minuto y orden de habilidades de un jugador, sacados de la linea de tiempo de la partida. */
+export async function getBuild(region: RegionId, matchId: string, puuid: string, champion: string): Promise<BuildInfo> {
+	const [timeline, version] = await Promise.all([
+		// La linea de tiempo de una partida terminada tampoco cambia.
+		riotFetch<RiotTimeline>(REGIONS[region].cluster, `/lol/match/v5/matches/${matchId}/timeline`, { revalidate: false }),
+		getVersion(),
+	]);
+	const participantId = timeline.info.participants.find((p) => p.puuid === puuid)?.participantId;
+	const bought: { minute: number; item: number }[] = [];
+	const skills: number[] = [];
+
+	for (const frame of timeline.info.frames) {
+		for (const event of frame.events) {
+			if (event.participantId !== participantId) continue;
+			if (event.type === 'ITEM_PURCHASED' && event.itemId) {
+				bought.push({ minute: Math.floor(event.timestamp / 60_000), item: event.itemId });
+			} else if (event.type === 'ITEM_UNDO' && event.beforeId) {
+				// Deshacer una compra: se quita la ultima compra de ese objeto.
+				const index = bought.findLastIndex((purchase) => purchase.item === event.beforeId);
+				if (index >= 0) bought.splice(index, 1);
+			} else if (event.type === 'SKILL_LEVEL_UP' && event.skillSlot && event.levelUpType === 'NORMAL') {
+				skills.push(event.skillSlot);
+			}
+		}
+	}
+
+	const purchases: BuildInfo['purchases'] = [];
+	for (const { minute, item } of bought) {
+		const last = purchases.at(-1);
+		if (last && last.minute === minute) last.items.push(item);
+		else purchases.push({ minute, items: [item] });
+	}
+
+	const spells = await getChampionSpells(version, champion).catch(() => []);
+	return { purchases, skills, spells };
 }

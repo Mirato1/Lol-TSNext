@@ -17,22 +17,18 @@ export function RefreshButton({ puuid }: { puuid: string }) {
 		return () => clearTimeout(timer);
 	}, [cooldown]);
 
-	const blocked = pending || cooldown > 0;
-
 	return (
 		<button
 			type='button'
-			disabled={blocked}
+			disabled={pending || cooldown > 0}
 			onClick={() => {
 				setCooldown(COOLDOWN_SECONDS);
 				startTransition(() => refreshPlayer(puuid));
 			}}
-			className='flex h-9 items-center gap-2 rounded-lg bg-accent px-3.5 text-sm font-semibold text-accent-fg transition-[scale,opacity] active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-60'
+			className='btn h-9 px-4 text-xs'
 		>
-			<ArrowsClockwiseIcon size={16} weight='bold' className={pending ? 'animate-spin' : undefined} />
-			<span className='font-mono tabular-nums'>
-				{pending ? 'Actualizando' : cooldown > 0 ? `Listo, ${cooldown}s` : 'Actualizar'}
-			</span>
+			<ArrowsClockwiseIcon size={15} weight='bold' className={pending ? 'animate-spin' : undefined} />
+			<span className='tabular-nums'>{pending ? 'Actualizando' : cooldown > 0 ? `Listo, ${cooldown}s` : 'Actualizar'}</span>
 		</button>
 	);
 }

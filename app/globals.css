@@ -1,77 +1,149 @@
 @import 'tailwindcss';
 
-@custom-variant dark (&:where(.dark, .dark *));
-
 /*
- * Tokens. Un acento por tema (rojo en claro, cian en oscuro, la marca original).
- * Radios: tarjetas rounded-xl, controles rounded-lg, iconos de juego rounded-md.
- * Capas: header z-40. Nada mas usa z-index global.
+ * MiraTOP: un solo tema, oscuro, ambientado en Aatrox.
+ * - Paleta tomada de su splash: negro acero, vino, rojo sangre como unico acento
+ *   y brasa dorada. Victoria en brasa, derrota en vino.
+ * - El color de fondo no sale de gradientes CSS: sale del arte del campeon,
+ *   desenfocado detras de la pagina (ver components/ambient.tsx).
+ * - Tipografia: Saira en todo. Titulares en negrita ancha, interfaz algo condensada.
+ * - Radios: paneles 8px, controles 6px, iconos de juego 4px.
+ * - Capas: fondo ambiental -z-10, header z-40.
  */
 :root {
-	--bg: #f4f4f5;
-	--surface: #fcfcfd;
-	--surface-2: #e9e9ed;
-	--line: #d9d9e0;
-	--fg: #18181b;
-	--muted: #5f5f6b;
-	--accent: #c81e1e;
-	--accent-fg: #fff5f5;
-	--win: #1d5fd6;
-	--loss: #d11b47;
+	--bg: #09080a;
+	--panel: rgb(21 17 20 / 0.82);
+	--panel-solid: #151114;
+	--panel-2: #201a1e;
+	--line: rgb(236 227 218 / 0.09);
+	--line-strong: rgb(236 227 218 / 0.2);
+	--fg: #ece3da;
+	--muted: #9d908c;
+	--accent: #cf2f2a;
+	--accent-hi: #ff5a45;
+	--ember: #faaf6c;
+	--win: #f0b06a;
+	--loss: #c2414b;
+	color-scheme: dark;
 }
 
-.dark {
-	--bg: #0a0d12;
-	--surface: #11161e;
-	--surface-2: #1a212c;
-	--line: #262f3d;
-	--fg: #e7ebf1;
-	--muted: #8d98a9;
-	--accent: #22d3ee;
-	--accent-fg: #04222a;
-	--win: #60a5fa;
-	--loss: #fb7185;
-}
-
-/* Ancho desde el que la tarjeta de partida muestra los diez jugadores. */
 @theme {
+	/* Ancho desde el que la tarjeta de partida muestra los diez jugadores. */
 	--breakpoint-wide: 90rem;
 }
 
 @theme inline {
 	--color-bg: var(--bg);
-	--color-surface: var(--surface);
-	--color-surface-2: var(--surface-2);
+	--color-panel: var(--panel);
+	--color-panel-solid: var(--panel-solid);
+	--color-panel-2: var(--panel-2);
 	--color-line: var(--line);
+	--color-line-strong: var(--line-strong);
 	--color-fg: var(--fg);
 	--color-muted: var(--muted);
 	--color-accent: var(--accent);
-	--color-accent-fg: var(--accent-fg);
+	--color-accent-hi: var(--accent-hi);
+	--color-ember: var(--ember);
 	--color-win: var(--win);
 	--color-loss: var(--loss);
-	--font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
-	--font-mono: var(--font-geist-mono), ui-monospace, monospace;
+	--font-sans: var(--font-saira), ui-sans-serif, system-ui, sans-serif;
 	--ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 html {
 	scrollbar-gutter: stable;
-	scrollbar-color: var(--line) transparent;
+	scrollbar-color: #4a2a2e transparent;
 }
 
 body {
 	background: var(--bg);
 	color: var(--fg);
 	font-family: var(--font-sans);
+	font-stretch: 96%;
 	-webkit-font-smoothing: antialiased;
 }
 
 :focus-visible {
-	outline: 2px solid var(--accent);
+	outline: 2px solid var(--accent-hi);
 	outline-offset: 2px;
 }
 
-/* Entrada escalonada: marca jerarquia al cargar. Se apaga con reduced motion. */
+::selection {
+	background: var(--accent);
+	color: #fff;
+}
+
+/* Titular: Saira en negrita y ancha. */
+@utility display {
+	font-weight: 800;
+	font-stretch: 116%;
+	line-height: 1;
+	letter-spacing: -0.025em;
+}
+
+/* Rotulo chico de seccion o de dato. */
+@utility kicker {
+	font-size: 0.6875rem;
+	font-weight: 600;
+	font-stretch: 88%;
+	text-transform: uppercase;
+	letter-spacing: 0.14em;
+	color: var(--muted);
+}
+
+/* Panel sobre el fondo ambiental. */
+@utility panel {
+	background: var(--panel);
+	border: 1px solid var(--line);
+	border-radius: 8px;
+	backdrop-filter: blur(14px);
+}
+
+/* Vena darkin: linea de metal al rojo. */
+@utility vein {
+	height: 1px;
+	background: linear-gradient(90deg, transparent, var(--accent) 20%, var(--ember) 50%, var(--accent) 80%, transparent);
+	box-shadow: 0 0 16px 1px rgb(207 47 42 / 0.6);
+}
+
+@utility btn {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 0.5rem;
+	border-radius: 6px;
+	background: linear-gradient(180deg, #e03b33, #b3241f);
+	color: #fff4ec;
+	font-weight: 700;
+	font-stretch: 90%;
+	text-transform: uppercase;
+	letter-spacing: 0.08em;
+	box-shadow:
+		inset 0 1px 0 rgb(255 255 255 / 0.22),
+		0 6px 22px -6px rgb(207 47 42 / 0.7);
+	transition:
+		filter 0.2s,
+		translate 0.15s var(--ease-out-expo);
+
+	&:hover:not(:disabled) {
+		filter: brightness(1.15);
+	}
+
+	&:active:not(:disabled) {
+		translate: 0 1px;
+	}
+
+	&:disabled {
+		cursor: not-allowed;
+		filter: saturate(0.4) brightness(0.75);
+	}
+}
+
+.skeleton {
+	border-radius: 8px;
+	background: var(--panel-2);
+}
+
 @keyframes rise {
 	from {
 		opacity: 0;
@@ -85,19 +157,41 @@ body {
 	}
 }
 
-.skeleton {
-	border-radius: 0.5rem;
-	background: var(--surface-2);
+@keyframes marquee {
+	to {
+		transform: translateX(-50%);
+	}
 }
 
+@keyframes live-ping {
+	75%,
+	100% {
+		transform: scale(2.4);
+		opacity: 0;
+	}
+}
+
+/* Toda la animacion CSS vive aca y se apaga con reduced motion. */
 @media (prefers-reduced-motion: no-preference) {
 	.rise {
-		animation: rise 0.6s var(--ease-out-expo) both;
-		animation-delay: calc(var(--i, 0) * 60ms);
+		animation: rise 0.8s var(--ease-out-expo) both;
+		animation-delay: calc(var(--i, 0) * 90ms);
 	}
 
 	.skeleton {
-		background: linear-gradient(100deg, var(--surface-2) 40%, var(--line) 50%, var(--surface-2) 60%) 0 0 / 200% 100%;
+		background: linear-gradient(100deg, var(--panel-2) 40%, #2c2328 50%, var(--panel-2) 60%) 0 0 / 200% 100%;
 		animation: shimmer 1.4s linear infinite;
+	}
+
+	.marquee-track {
+		animation: marquee var(--marquee-duration, 70s) linear infinite;
+	}
+
+	.marquee:hover .marquee-track {
+		animation-play-state: paused;
+	}
+
+	.live-ping {
+		animation: live-ping 1.6s cubic-bezier(0, 0, 0.2, 1) infinite;
 	}
 }
