@@ -316,3 +316,48 @@ export async function getLiveDetail(region: RegionId, puuid: string): Promise<Li
 	);
 	return { queue: queueName(game.gameQueueConfigId, game.gameMode), startedAt: game.gameStartTime, players };
 }
+
+const ACTIVITY_DAYS = 84;
+const ACTIVITY_MATCHES = 40;
+// Misma zona horaria fija que el historial, para que los dias coincidan.
+const ACTIVITY_DAY = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Argentina/Buenos_Aires' });
+
+export interface ActivityDay {
+	wins: number;
+	losses: number;
+}
+
+/**
+ * Actividad de las ultimas 12 semanas, por dia (clave YYYY-MM-DD). Riot no devuelve fechas en la
+ * lista de partidas, asi que hay que pedir el detalle de cada una: se limita a las ultimas 40 para
+ * cuidar el rate limit. Los detalles quedan cacheados para siempre, asi que el costo se paga una vez.
+ */
+export async function getActivity(region: RegionId, puuid: string): Promise<{ days: Record<string, ActivityDay>; matches: number }> {
+	const cluster = REGIONS[region].cluster;
+	const since = Math.floor((Date.now() - ACTIVITY_DAYS * 24 * HOUR * 1000) / 1000);
+	// La ventana se redondea a la hora para que la URL (y su cache) no cambie en cada pedido.
+	const startTime = since - (since % HOUR);
+	const ids = await riotFetch<string[]>(
+		cluster,
+		`/lol/match/v5/matches/by-puuid/${puuid}/ids?startTime=${startTime}&start=0&count=${ACTIVITY_MATCHES}`,
+		{ revalidate: 10 * MINUTE, tags: [playerTag(puuid)] },
+	);
+	const results = await Promise.allSettled(
+		ids.map((id) => riotFetch<RiotMatch>(cluster, `/lol/match/v5/matches/${id}`, { revalidate: false })),
+	);
+
+	const days: Record<string, ActivityDay> = {};
+	let matches = 0;
+	for (const result of results) {
+		if (result.status !== 'fulfilled') continue;
+		const { info } = result.value;
+		const self = info.participants.find((p) => p.puuid === puuid);
+		if (!self || self.gameEndedInEarlySurrender) continue;
+		const key = ACTIVITY_DAY.format(info.gameEndTimestamp ?? info.gameCreation + info.gameDuration * 1000);
+		const day = (days[key] ??= { wins: 0, losses: 0 });
+		if (self.win) day.wins++;
+		else day.losses++;
+		matches++;
+	}
+	return { days, matches };
+}

@@ -7,6 +7,7 @@ import { GameIcon } from '@/components/game-icon';
 import { HeroScene } from '@/components/home/hero-scene';
 import { RememberVisit } from '@/components/home/recent-searches';
 import { LiveBadge } from '@/components/live-badge';
+import { ActivityCalendar } from '@/components/profile/activity-calendar';
 import { AnalysisPanel } from '@/components/profile/analysis-panel';
 import { LivePanel } from '@/components/profile/live-panel';
 import { LpCard } from '@/components/profile/lp-card';
@@ -27,6 +28,7 @@ import { QUEUE_FILTERS, resolveQueueFilter } from '@/lib/queues';
 import { REGIONS, isRegion, parseRiotId, profileHref, type RegionId } from '@/lib/regions';
 import {
 	getAccount,
+	getActivity,
 	getAllMasteries,
 	getAnalysisMatches,
 	getLiveDetail,
@@ -183,6 +185,11 @@ async function Profile({ region, gameName, tagLine, filterId, view }: ProfilePro
 					<Suspense fallback={null}>
 						<LpTrend puuid={account.puuid} />
 					</Suspense>
+					{view === 'partidas' && (
+						<Suspense fallback={<div className='skeleton h-44' />}>
+							<Activity region={region} puuid={account.puuid} />
+						</Suspense>
+					)}
 					{masteries.length > 0 && (
 						<section className='panel p-4'>
 							<div className='flex items-center justify-between'>
@@ -356,4 +363,11 @@ async function Track({ region, gameName, tagLine, puuid }: { region: RegionId; g
 	// Si la lista no esta disponible (bot sin actualizar) no se ofrece el boton.
 	if (!watched) return null;
 	return <TrackButton region={region} gameName={gameName} tagLine={tagLine} tracked={watched.some((player) => player.puuid === puuid)} />;
+}
+
+/** Calendario de actividad. Si Riot falla o no hay partidas en el periodo, no dibuja nada. */
+async function Activity({ region, puuid }: { region: RegionId; puuid: string }) {
+	const activity = await getActivity(region, puuid).catch(() => null);
+	if (!activity || activity.matches === 0) return null;
+	return <ActivityCalendar days={activity.days} matches={activity.matches} now={Date.now()} />;
 }
