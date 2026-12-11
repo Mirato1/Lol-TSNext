@@ -9,8 +9,9 @@ import { SearchForm } from '@/components/search-form';
 import { MY_ACCOUNTS, type TrackedAccount } from '@/lib/accounts';
 import { championSplash } from '@/lib/assets';
 import { getWatched } from '@/lib/bot';
+import { ArrowUpRightIcon, DiscordLogoIcon } from '@phosphor-icons/react/dist/ssr';
 import { getAccount, getMatchPage, getOverview, type PlayerOverview } from '@/lib/riot/api';
-import { getVersion } from '@/lib/riot/ddragon';
+import { getChampionBlurbs, getVersion } from '@/lib/riot/ddragon';
 import type { MatchSummary } from '@/lib/riot/types';
 
 // El home se regenera como mucho cada dos minutos: carga instantanea sin gastar rate limit.
@@ -41,14 +42,18 @@ export default async function Home() {
 	const [version, accounts, watched] = await Promise.all([getVersion(), Promise.all(MY_ACCOUNTS.map(loadAccount)), getWatched()]);
 
 	// Campeones con mas maestria entre todas las cuentas, sin repetir.
-	const mains = new Map<string, MainChampion>();
+	const mains = new Map<string, Omit<MainChampion, 'blurb'>>();
 	accounts.forEach(({ overview }, i) => {
 		for (const mastery of overview?.masteries ?? []) {
 			const known = mains.get(mastery.champion);
 			if (!known || known.points < mastery.points) mains.set(mastery.champion, { ...mastery, owner: MY_ACCOUNTS[i]?.gameName ?? '' });
 		}
 	});
-	const mainList = [...mains.values()].sort((a, b) => b.points - a.points).slice(0, 6);
+	const blurbs = await getChampionBlurbs(version).catch(() => new Map<string, string>());
+	const mainList = [...mains.values()]
+		.sort((a, b) => b.points - a.points)
+		.slice(0, 6)
+		.map((main) => ({ ...main, blurb: blurbs.get(main.champion) ?? '' }));
 
 	// Ultimas partidas de todas las cuentas, de la mas nueva a la mas vieja.
 	const recent: MarqueeEntry[] = accounts
@@ -109,6 +114,28 @@ export default async function Home() {
 					<p className='mt-3 mb-8 max-w-[60ch] text-muted'>
 						Los jugadores que sigue niki-bot en Discord, ordenados por rango. El número en color es el LP de los últimos 7 días.
 					</p>
+					{/* Promo del bot: de ahi salen estos datos. */}
+					<a
+						href='https://niki-bot.vercel.app/'
+						target='_blank'
+						rel='noreferrer'
+						className='panel group mb-3 flex flex-col gap-4 p-5 transition-[border-color,box-shadow] duration-300 hover:border-accent/60 hover:shadow-[0_18px_50px_-18px_rgb(207_47_42/0.55)] sm:flex-row sm:items-center sm:gap-6'
+					>
+						<span className='grid size-14 shrink-0 place-items-center rounded-xl bg-accent/20 text-accent-hi'>
+							<DiscordLogoIcon size={30} weight='fill' />
+						</span>
+						<span className='min-w-0 flex-1'>
+							<span className='block text-xl font-bold'>Sumá niki-bot a tu servidor de Discord</span>
+							<span className='mt-1 block max-w-[70ch] text-sm leading-relaxed text-fg/70'>
+								Avisa cuando alguien entra en partida, publica el resultado con el LP ganado o perdido, arma el resumen semanal y
+								lleva el ranking del servidor. Sigue League of Legends, TFT y CS2.
+							</span>
+						</span>
+						<span className='btn h-10 shrink-0 self-start px-5 text-xs sm:self-center'>
+							Conocer niki-bot
+							<ArrowUpRightIcon size={14} weight='bold' className='transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5' />
+						</span>
+					</a>
 					<WatchedTable players={watched} />
 				</section>
 			)}

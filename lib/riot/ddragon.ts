@@ -103,3 +103,12 @@ export const getChampionSpells = cache(async (version: string, champion: string)
 	const spells = Object.values(json.data)[0]?.spells ?? [];
 	return spells.map((spell) => ({ name: spell.name, icon: spell.image.full }));
 });
+
+/** Resumen corto de la historia de cada campeon, por id de Data Dragon. */
+export const getChampionBlurbs = cache(async (version: string): Promise<Map<string, string>> => {
+	const json = await getJson<{ data: Record<string, { id: string; blurb: string }> }>(
+		`${BASE}/cdn/${version}/data/es_AR/champion.json`,
+		false,
+	);
+	return new Map(Object.values(json.data).map((champ) => [champ.id, champ.blurb]));
+});
