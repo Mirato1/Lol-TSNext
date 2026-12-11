@@ -18,6 +18,7 @@ import { RankCard } from '@/components/profile/rank-card';
 import { RefreshButton } from '@/components/profile/refresh-button';
 import { HistorySkeleton, ProfileSkeleton } from '@/components/profile/skeletons';
 import { StateMessage } from '@/components/profile/state-message';
+import { TftHistory } from '@/components/tft/tft-history';
 import { TrackButton } from '@/components/profile/track-button';
 import { analyze } from '@/lib/analysis';
 import { championIcon, championSplash, profileIcon } from '@/lib/assets';
@@ -38,12 +39,14 @@ import {
 } from '@/lib/riot/api';
 import { describeRiotError } from '@/lib/riot/client';
 import { getRuneTrees, getVersion } from '@/lib/riot/ddragon';
+import { getTftAccount, getTftMatchPage, getTftRanks, tftConfigured } from '@/lib/tft/api';
 import type { MasteryInfo, MatchPage, RankInfo, RiotAccount } from '@/lib/riot/types';
 
 const VIEWS = {
 	partidas: 'Partidas',
 	analisis: 'Análisis',
 	maestria: 'Maestría',
+	tft: 'TFT',
 	'en-vivo': 'En vivo',
 } as const;
 
@@ -119,7 +122,7 @@ async function Profile({ region, gameName, tagLine, filterId, view }: ProfilePro
 	const { summoner, live, ranks, masteries } = overview;
 	const main = masteries[0]?.champion ?? 'Aatrox';
 	// La pestaña "En vivo" solo existe mientras el jugador esta en partida.
-	const tabs = (Object.keys(VIEWS) as View[]).filter((id) => id !== 'en-vivo' || live !== null);
+	const tabs = (Object.keys(VIEWS) as View[]).filter((id) => (id !== 'en-vivo' || live !== null) && (id !== 'tft' || tftConfigured()));
 
 	return (
 		<ProfileStore>
@@ -252,6 +255,11 @@ async function Profile({ region, gameName, tagLine, filterId, view }: ProfilePro
 					{view === 'analisis' && (
 						<Suspense fallback={<HistorySkeleton />}>
 							<Analysis region={region} puuid={account.puuid} />
+						</Suspense>
+					)}
+					{view === 'tft' && (
+						<Suspense fallback={<HistorySkeleton />}>
+							<Tft region={region} gameName={account.gameName} tagLine={account.tagLine} version={version} />
 						</Suspense>
 					)}
 					{view === 'en-vivo' && (
@@ -397,4 +405,36 @@ async function Activity({ region, puuid }: { region: RegionId; puuid: string }) 
 	const recent = activity?.matches ? `Últimas ${activity.matches} partidas de todas las colas` : '';
 	const source = [recent, fromBot ? 'antes de eso, solo clasificatorias (historial del bot)' : ''].filter(Boolean).join('; ');
 	return <ActivityCalendar days={days} source={`${source}.`} now={Date.now()} />;
+}
+
+/**
+ * Vista de Teamfight Tactics. Usa la key de TFT, que identifica al jugador con otro PUUID,
+ * asi que vuelve a resolver el Riot ID en lugar de reutilizar la cuenta de LoL.
+ */
+async function Tft({ region, gameName, tagLine, version }: { region: RegionId; gameName: string; tagLine: string; version: string }) {
+	try {
+		const account = await getTftAccount(region, gameName, tagLine);
+		const [ranks, page, series] = await Promise.all([
+			getTftRanks(region, account.puuid).catch(() => []),
+			getTftMatchPage(region, account.puuid),
+			getLpSeries(account.puuid, 'RANKED_TFT'),
+		]);
+		return (
+			<div className='grid grid-cols-1 gap-3'>
+				{ranks.length > 0 && (
+					<div className='grid gap-3 sm:grid-cols-2'>
+						{ranks.map((rank) => (
+							<RankCard key={rank.queue} title={`TFT ${rank.queue}`} rank={{ ...rank, hotStreak: false }} unavailable={false}>
+								{rank.queue === 'Clasificatoria' && series && <LpChart title='TFT' series={series} />}
+							</RankCard>
+						))}
+					</div>
+				)}
+				<TftHistory key={page.matches[0]?.id ?? 'empty'} region={region} puuid={account.puuid} version={version} initial={page} />
+			</div>
+		);
+	} catch (error) {
+		const { title, detail } = describeRiotError(error);
+		return <StateMessage title={title} detail={detail} />;
+	}
 }

@@ -8,7 +8,7 @@ import type { MatchSummary } from './riot/types';
  * GET /internal/lp-history. Solo hay datos de las cuentas que el bot sigue.
  */
 
-export type LpQueue = 'RANKED_SOLO_5x5' | 'RANKED_FLEX_SR';
+export type LpQueue = 'RANKED_SOLO_5x5' | 'RANKED_FLEX_SR' | 'RANKED_TFT';
 
 export interface LpPoint {
 	/** Momento del registro, en milisegundos. */

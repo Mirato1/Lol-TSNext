@@ -14,14 +14,17 @@ interface RiotFetchOptions {
 	/** Segundos de cache. `false` cachea para siempre (datos inmutables). */
 	revalidate: number | false;
 	tags?: string[];
+	/** TFT usa su propia key (RIOT_TFT_API_KEY). Por defecto, la de LoL. */
+	game?: 'lol' | 'tft';
 }
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** Unico punto de salida hacia la API de Riot. La key nunca sale del servidor. */
-export async function riotFetch<T>(host: string, path: string, { revalidate, tags }: RiotFetchOptions): Promise<T> {
-	const key = process.env.RIOT_API_KEY;
-	if (!key) throw new RiotError(401, 'Falta la variable RIOT_API_KEY');
+export async function riotFetch<T>(host: string, path: string, { revalidate, tags, game = 'lol' }: RiotFetchOptions): Promise<T> {
+	const variable = game === 'tft' ? 'RIOT_TFT_API_KEY' : 'RIOT_API_KEY';
+	const key = process.env[variable];
+	if (!key) throw new RiotError(401, `Falta la variable ${variable}`);
 
 	const init: RequestInit =
 		revalidate === false
