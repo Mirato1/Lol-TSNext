@@ -36,6 +36,22 @@ export function parseRiotId(input: string, region: RegionId): { gameName: string
 	return { gameName, tagLine };
 }
 
+interface PlayerRef {
+	region: RegionId;
+	gameName: string;
+	tagLine: string;
+}
+
+/** Link al comparador con uno o los dos jugadores ya cargados. */
+export function compareHref(a: PlayerRef, b?: PlayerRef): string {
+	const query = new URLSearchParams({ ra: a.region, a: `${a.gameName}#${a.tagLine}` });
+	if (b) {
+		query.set('rb', b.region);
+		query.set('b', `${b.gameName}#${b.tagLine}`);
+	}
+	return `/comparar?${query}`;
+}
+
 export function profileHref(region: RegionId, gameName: string, tagLine: string): string {
 	return `/summoner/${region}/${encodeURIComponent(`${gameName}-${tagLine}`)}`;
 }

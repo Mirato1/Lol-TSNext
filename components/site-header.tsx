@@ -1,6 +1,6 @@
 'use client';
 
-import { MagnifyingGlassIcon } from '@phosphor-icons/react';
+import { MagnifyingGlassIcon, ScalesIcon } from '@phosphor-icons/react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { MY_ACCOUNTS } from '@/lib/accounts';
@@ -43,6 +43,17 @@ export function SiteHeader() {
 				</nav>
 
 				<div className='ml-auto flex items-center gap-2'>
+					<Link
+						href='/comparar'
+						aria-label='Comparar jugadores'
+						aria-current={pathname === '/comparar' ? 'page' : undefined}
+						className={`flex h-9 items-center gap-1.5 rounded-full px-2.5 text-sm font-semibold transition-colors sm:px-3 ${
+							pathname === '/comparar' ? 'bg-fg/10 text-fg' : 'text-muted hover:bg-fg/5 hover:text-fg'
+						}`}
+					>
+						<ScalesIcon size={18} weight='bold' />
+						<span className='hidden lg:inline'>Comparar</span>
+					</Link>
 					{!isHome && (
 						<>
 							<div className='hidden md:block'>

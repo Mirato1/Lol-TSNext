@@ -27,7 +27,8 @@ import { formatCompact } from '@/lib/format';
 import { botConfigured, getWatched } from '@/lib/bot';
 import { attachLp, getLpSeries, lpByDay, rankedByDay, type LpQueue } from '@/lib/lp';
 import { QUEUE_FILTERS, resolveQueueFilter } from '@/lib/queues';
-import { REGIONS, isRegion, parseRiotId, profileHref, type RegionId } from '@/lib/regions';
+import { REGIONS, compareHref, isRegion, parseRiotId, profileHref, type RegionId } from '@/lib/regions';
+import { ScalesIcon } from '@phosphor-icons/react/dist/ssr';
 import {
 	getAccount,
 	getActivity,
@@ -197,6 +198,13 @@ async function Profile({ region, gameName, tagLine, filterId, view, game }: Prof
 									<Track region={region} gameName={account.gameName} tagLine={account.tagLine} puuid={account.puuid} />
 								</Suspense>
 							)}
+							<Link
+								href={compareHref({ region, gameName: account.gameName, tagLine: account.tagLine })}
+								className='flex h-8 items-center gap-1.5 rounded-full border border-line-strong bg-bg/70 px-3.5 text-xs font-bold tracking-wide text-fg/75 backdrop-blur-md transition-colors hover:bg-fg/10 hover:text-fg'
+							>
+								<ScalesIcon size={14} weight='bold' />
+								Comparar
+							</Link>
 							{live && <LiveBadge live={live} />}
 						</div>
 					</div>
