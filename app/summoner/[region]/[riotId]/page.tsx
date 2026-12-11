@@ -9,6 +9,7 @@ import { RememberVisit } from '@/components/home/recent-searches';
 import { LiveBadge } from '@/components/live-badge';
 import { AnalysisPanel } from '@/components/profile/analysis-panel';
 import { LivePanel } from '@/components/profile/live-panel';
+import { LpCard } from '@/components/profile/lp-card';
 import { MasteryGrid } from '@/components/profile/mastery-grid';
 import { MatchHistory } from '@/components/profile/match-history';
 import { ChampionStats, PlayedWith, ProfileStore } from '@/components/profile/profile-store';
@@ -19,6 +20,7 @@ import { StateMessage } from '@/components/profile/state-message';
 import { analyze } from '@/lib/analysis';
 import { championIcon, championSplash, profileIcon } from '@/lib/assets';
 import { formatCompact } from '@/lib/format';
+import { getLpSeries, lpByDay, type LpQueue } from '@/lib/lp';
 import { QUEUE_FILTERS, resolveQueueFilter } from '@/lib/queues';
 import { REGIONS, isRegion, parseRiotId, profileHref, type RegionId } from '@/lib/regions';
 import {
@@ -164,6 +166,9 @@ async function Profile({ region, gameName, tagLine, filterId, view }: ProfilePro
 				<aside className='grid content-start gap-3 sm:grid-cols-2 xl:grid-cols-1'>
 					<RankCard title='Solo/Duo' rank={ranks?.solo ?? null} unavailable={ranks === null} />
 					<RankCard title='Flex' rank={ranks?.flex ?? null} unavailable={ranks === null} />
+					<Suspense fallback={null}>
+						<LpTrend puuid={account.puuid} />
+					</Suspense>
 					{masteries.length > 0 && (
 						<section className='panel p-4'>
 							<div className='flex items-center justify-between'>
@@ -195,22 +200,19 @@ async function Profile({ region, gameName, tagLine, filterId, view }: ProfilePro
 				</aside>
 
 				<section className='min-w-0'>
-					<nav aria-label='Sección del perfil' className='panel mb-3 flex gap-6 overflow-x-auto overflow-y-hidden px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden'>
+					<nav aria-label='Sección del perfil' className='mb-3 flex w-fit max-w-full gap-1 overflow-x-auto rounded-full border border-line bg-panel-solid/80 p-1 backdrop-blur-md [scrollbar-width:none] [&::-webkit-scrollbar]:hidden'>
 						{tabs.map((id) => (
 							<Link
 								key={id}
 								href={id === 'partidas' ? href : `${href}?vista=${id}`}
 								scroll={false}
 								aria-current={view === id ? 'page' : undefined}
-								className={`relative flex items-center gap-2 py-3 text-sm font-bold tracking-wide whitespace-nowrap uppercase transition-colors ${
-									view === id ? 'text-fg' : 'text-fg/60 hover:text-fg'
+								className={`flex items-center gap-2 rounded-full px-4 py-1.5 text-sm font-semibold whitespace-nowrap transition-colors ${
+									view === id ? 'bg-fg text-bg' : 'text-fg/70 hover:bg-fg/10 hover:text-fg'
 								}`}
 							>
 								{id === 'en-vivo' && <span className='size-2 rounded-full bg-accent-hi' />}
 								{VIEWS[id]}
-								{view === id && (
-									<span aria-hidden className='absolute inset-x-0 bottom-0 h-0.5 bg-accent-hi' />
-								)}
 							</Link>
 						))}
 					</nav>
@@ -232,26 +234,18 @@ async function Profile({ region, gameName, tagLine, filterId, view }: ProfilePro
 					)}
 					{view === 'partidas' && (
 						<>
-							<nav aria-label='Filtrar por cola' className='mb-3 flex gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden'>
-								{QUEUE_FILTERS.map((option) => {
-									const active = option.id === filter.id;
-									return (
-										<Link
-											key={option.id}
-											href={option.id === 'all' ? href : `${href}?cola=${option.id}`}
-											scroll={false}
-											aria-current={active ? 'page' : undefined}
-											className={`rounded-full border px-4 py-1.5 text-sm font-semibold whitespace-nowrap transition-colors ${
-												active ? 'border-fg bg-fg text-bg' : 'border-line bg-panel-solid/75 text-fg/75 backdrop-blur-md hover:border-line-strong hover:text-fg'
-											}`}
-										>
-											{option.label}
-										</Link>
-									);
-								})}
-							</nav>
 							<Suspense key={filter.id} fallback={<HistorySkeleton />}>
-								<History region={region} puuid={account.puuid} version={version} queue={filter.queue} />
+								<History
+									region={region}
+									puuid={account.puuid}
+									version={version}
+									queue={filter.queue}
+									queues={QUEUE_FILTERS.map((option) => ({
+										label: option.label,
+										href: option.id === 'all' ? href : `${href}?cola=${option.id}`,
+										active: option.id === filter.id,
+									}))}
+								/>
 							</Suspense>
 						</>
 					)}
@@ -261,15 +255,26 @@ async function Profile({ region, gameName, tagLine, filterId, view }: ProfilePro
 	);
 }
 
-async function History({ region, puuid, version, queue }: { region: RegionId; puuid: string; version: string; queue: number | undefined }) {
+interface HistoryProps {
+	region: RegionId;
+	puuid: string;
+	version: string;
+	queue: number | undefined;
+	queues: { label: string; href: string; active: boolean }[];
+}
+
+async function History({ region, puuid, version, queue, queues }: HistoryProps) {
 	let page: MatchPage;
+	// El LP por dia solo tiene sentido cuando el filtro es una cola clasificatoria.
+	const lpQueue: LpQueue | null = queue === 420 ? 'RANKED_SOLO_5x5' : queue === 440 ? 'RANKED_FLEX_SR' : null;
+	const lpSeries = lpQueue ? getLpSeries(puuid, lpQueue) : Promise.resolve(null);
 	try {
 		page = await getMatchPage(region, puuid, 0, queue);
 	} catch (error) {
 		const { title, detail } = describeRiotError(error);
 		return <StateMessage title={title} detail={detail} />;
 	}
-	const runeTrees = await getRuneTrees(version);
+	const [runeTrees, series] = await Promise.all([getRuneTrees(version), lpSeries]);
 	// La key remonta la lista cuando llegan partidas nuevas o cambia el filtro.
 	return (
 		<MatchHistory
@@ -278,8 +283,10 @@ async function History({ region, puuid, version, queue }: { region: RegionId; pu
 			puuid={puuid}
 			version={version}
 			queue={queue}
+			queues={queues}
 			initial={page}
 			runeTrees={runeTrees}
+			lpByDay={series ? lpByDay(series) : undefined}
 		/>
 	);
 }
@@ -314,4 +321,15 @@ async function Live({ region, puuid, version }: { region: RegionId; puuid: strin
 	const live = await getLiveDetail(region, puuid);
 	if (!live) return <StateMessage title='Sin partida en curso' detail='La partida terminó o Riot todavía no la publica. Probá actualizar.' />;
 	return <LivePanel live={live} region={region} version={version} puuid={puuid} />;
+}
+
+/** Graficos de LP de las dos colas. No dibuja nada si niki-bot no esta configurado o no sigue a este jugador. */
+async function LpTrend({ puuid }: { puuid: string }) {
+	const [solo, flex] = await Promise.all([getLpSeries(puuid, 'RANKED_SOLO_5x5'), getLpSeries(puuid, 'RANKED_FLEX_SR')]);
+	return (
+		<>
+			{solo && <LpCard title='Solo/Duo' series={solo} />}
+			{flex && <LpCard title='Flex' series={flex} />}
+		</>
+	);
 }

@@ -5,10 +5,11 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { championIcon, positionIcon, runeIcon, spellIcon } from '@/lib/assets';
-import { csPerMinute, formatDuration, kdaRatio, multikillLabel, timeAgo } from '@/lib/format';
+import { csPerMinute, formatCompact, formatDuration, kdaRatio, multikillLabel, timeAgo } from '@/lib/format';
 import { profileHref, type RegionId } from '@/lib/regions';
 import type { MatchPage, MatchSummary, PlayerLine, RuneTree } from '@/lib/riot/types';
 import { GameIcon } from '../game-icon';
+import { Tooltip } from '../tooltip';
 import { ItemIcon } from '../item-icon';
 import { MatchDetail } from './match-detail';
 import { useProfileMatches } from './profile-store';
@@ -22,21 +23,27 @@ interface MatchHistoryProps {
 	queue: number | undefined;
 	initial: MatchPage;
 	runeTrees: RuneTree[];
+	/** Opciones del filtro de cola; cambiar de cola es una navegacion porque pide otras partidas a Riot. */
+	queues: { label: string; href: string; active: boolean }[];
+	/** LP ganado o perdido por dia (clave YYYY-MM-DD), si hay historial de LP para esta cola. */
+	lpByDay?: Record<string, number>;
 }
 
-export function MatchHistory({ region, puuid, version, queue, initial, runeTrees }: MatchHistoryProps) {
+export function MatchHistory({ region, puuid, version, queue, initial, runeTrees, queues, lpByDay = {} }: MatchHistoryProps) {
 	const [matches, setMatches] = useState(initial.matches);
 	const [nextStart, setNextStart] = useState(initial.nextStart);
 	const [loading, setLoading] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 	const [champion, setChampion] = useState<string | null>(null);
+	const [lane, setLane] = useState<string | null>(null);
 	const { setMatches: share } = useProfileMatches();
 
 	// La columna lateral arma sus resumenes con estas mismas partidas.
 	useEffect(() => share(matches), [matches, share]);
 
 	const champions = [...new Set(matches.map((m) => m.me.champion))];
-	const shown = champion ? matches.filter((m) => m.me.champion === champion) : matches;
+	const lanes = POSITIONS.filter((position) => matches.some((m) => m.me.position === position));
+	const shown = matches.filter((m) => (!champion || m.me.champion === champion) && (!lane || m.me.position === lane));
 
 	async function loadMore() {
 		if (nextStart === null || loading) return;
@@ -61,45 +68,97 @@ export function MatchHistory({ region, puuid, version, queue, initial, runeTrees
 		}
 	}
 
-	if (matches.length === 0) {
-		return <StateMessage title='Sin partidas' detail='No hay partidas recientes en esta cola. Probá con otro filtro.' />;
-	}
+	const filterButton = (active: boolean) =>
+		`shrink-0 rounded-md px-2.5 py-1 text-xs font-semibold whitespace-nowrap transition-colors ${
+			active ? 'bg-accent/25 text-accent-hi' : 'text-fg/65 hover:bg-fg/10 hover:text-fg'
+		}`;
+	const divider = <span aria-hidden className='h-5 w-px shrink-0 bg-line-strong' />;
 
 	return (
 		<div className='grid grid-cols-1 gap-2'>
-			<Summary matches={shown} version={version} />
-			{champions.length > 1 && (
-				<div role='group' aria-label='Filtrar por campeón' className='flex items-center gap-1.5 overflow-x-auto py-1'>
+			{/* Todos los filtros en un solo lugar: cola, linea y campeon. */}
+			<div className='panel flex items-center gap-3 overflow-x-auto px-2 py-1.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden'>
+				<nav aria-label='Filtrar por cola' className='flex items-center gap-0.5'>
+					{queues.map((option) => (
+						<Link
+							key={option.label}
+							href={option.href}
+							scroll={false}
+							aria-current={option.active ? 'page' : undefined}
+							className={filterButton(option.active)}
+						>
+							{option.label}
+						</Link>
+					))}
+				</nav>
+				{lanes.length > 1 && (
+					<>
+						{divider}
+						<div role='group' aria-label='Filtrar por línea' className='flex items-center gap-0.5'>
+							{lanes.map((position) => (
+								<button
+									key={position}
+									type='button'
+									aria-pressed={lane === position}
+									aria-label={`Solo partidas en ${POSITION_NAMES[position]}`}
+									title={POSITION_NAMES[position]}
+									onClick={() => setLane(lane === position ? null : position)}
+									className={`shrink-0 rounded-md p-1.5 transition-[opacity,background-color] ${
+										lane === position ? 'bg-accent/30' : 'opacity-55 hover:bg-fg/10 hover:opacity-100'
+									}`}
+								>
+									<GameIcon src={positionIcon(position)} alt='' className='size-4 bg-transparent' />
+								</button>
+							))}
+						</div>
+					</>
+				)}
+				{champions.length > 1 && (
+					<>
+						{divider}
+						<div role='group' aria-label='Filtrar por campeón' className='flex items-center gap-1'>
+							{champions.map((id) => (
+								<button
+									key={id}
+									type='button'
+									aria-pressed={champion === id}
+									aria-label={`Solo partidas con ${id}`}
+									title={id}
+									onClick={() => setChampion(champion === id ? null : id)}
+									className={`shrink-0 rounded-md p-0.5 ring-2 transition-[opacity,box-shadow] ${
+										champion === id ? 'ring-accent-hi' : 'opacity-55 ring-transparent hover:opacity-100'
+									}`}
+								>
+									<GameIcon src={championIcon(version, id)} alt='' className='size-6 rounded' />
+								</button>
+							))}
+						</div>
+					</>
+				)}
+				{(champion || lane) && (
 					<button
 						type='button'
-						aria-pressed={champion === null}
-						onClick={() => setChampion(null)}
-						className={`rounded-full border px-3 py-1 text-xs font-semibold transition-colors ${
-							champion === null ? 'border-fg bg-fg text-bg' : 'border-line bg-panel-solid/75 text-fg/75 hover:text-fg'
-						}`}
+						onClick={() => {
+							setChampion(null);
+							setLane(null);
+						}}
+						className='ml-auto shrink-0 px-2 text-xs font-semibold text-muted transition-colors hover:text-fg'
 					>
-						Todos
+						Limpiar
 					</button>
-					{champions.map((id) => (
-						<button
-							key={id}
-							type='button'
-							aria-pressed={champion === id}
-							aria-label={`Solo partidas con ${id}`}
-							title={id}
-							onClick={() => setChampion(champion === id ? null : id)}
-							className={`shrink-0 rounded-md p-0.5 ring-2 transition-[opacity,box-shadow] ${
-								champion === id ? 'ring-accent-hi' : 'opacity-60 ring-transparent hover:opacity-100'
-							}`}
-						>
-							<GameIcon src={championIcon(version, id)} alt='' className='size-7 rounded' />
-						</button>
-					))}
-				</div>
-			)}
+				)}
+			</div>
+
+			{shown.length === 0 ? (
+				<StateMessage title='Sin partidas' detail='No hay partidas recientes con estos filtros. Probá con otra cola o quitá un filtro.' />
+			) : (
+				<>
+					<Summary matches={shown} version={version} />
 			{groupByDay(shown).map((day) => {
 				const played = day.matches.filter((m) => !m.remake);
 				const won = played.filter((m) => m.me.win).length;
+				const total = (pick: (m: MatchSummary) => number) => played.reduce((sum, m) => sum + pick(m), 0);
+				const lp = lpByDay[day.key];
 				return (
 					<section key={day.key} className='grid grid-cols-1 gap-2'>
 						<h3 className='mt-2 flex items-baseline gap-3 px-1 text-xs [text-shadow:0_1px_6px_rgb(0_0_0/0.9)]'>
@@ -107,7 +166,19 @@ export function MatchHistory({ region, puuid, version, queue, initial, runeTrees
 							<span className='text-muted tabular-nums'>
 								{day.matches.length} {day.matches.length === 1 ? 'partida' : 'partidas'} · <span className='text-win'>{won}V</span>{' '}
 								<span className='text-loss'>{played.length - won}D</span>
+								{played.length > 0 && (
+									<>
+										{' '}
+										· {Math.round((won / played.length) * 100)}% · {kdaRatio(total((m) => m.me.kills), total((m) => m.me.deaths), total((m) => m.me.assists))} KDA
+									</>
+								)}
 							</span>
+							{lp !== undefined && lp !== 0 && (
+								<span className={`font-bold tabular-nums ${lp > 0 ? 'text-win' : 'text-loss'}`}>
+									{lp > 0 ? '+' : ''}
+									{lp} LP
+								</span>
+							)}
 						</h3>
 						<ol className='grid grid-cols-1 gap-2'>
 							{day.matches.map((match, i) => (
@@ -117,6 +188,8 @@ export function MatchHistory({ region, puuid, version, queue, initial, runeTrees
 					</section>
 				);
 			})}
+				</>
+			)}
 			{error && (
 				<p role='alert' className='text-center text-sm font-medium text-accent-hi'>
 					{error}
@@ -203,7 +276,7 @@ function Summary({ matches, version }: { matches: MatchSummary[]; version: strin
 
 	return (
 		<div className='panel grid gap-x-8 gap-y-5 p-4 lg:grid-cols-[auto_auto_minmax(0,1fr)]'>
-			<div className='flex items-center gap-4'>
+			<div className='flex items-center gap-3'>
 				<svg viewBox='0 0 64 64' className='size-[4.5rem] -rotate-90' aria-hidden>
 					<circle cx='32' cy='32' r='26' fill='none' strokeWidth='7' className='stroke-loss/50' />
 					<circle
@@ -278,12 +351,28 @@ function Summary({ matches, version }: { matches: MatchSummary[]; version: strin
 	);
 }
 
+/** Rival de linea: misma posicion en el otro equipo. No existe en modos sin posiciones (ARAM, Arena). */
+function laneRival(match: MatchSummary): PlayerLine | undefined {
+	const { me } = match;
+	if (!me.position) return undefined;
+	return match.players.find((p) => p.teamId !== me.teamId && p.position === me.position);
+}
+
 /** Etiquetas de desempeño: en que fue el mejor (o el peor) de los diez jugadores. */
 function performanceTags(match: MatchSummary): { label: string; good: boolean }[] {
 	if (match.remake) return [];
 	const { me, players } = match;
 	const tops = (pick: (p: PlayerLine) => number) => players.every((p) => pick(p) <= pick(me)) && pick(me) > 0;
 	const tags: { label: string; good: boolean }[] = [];
+	// Diferencia de oro contra el rival de linea al final de la partida.
+	const rival = laneRival(match);
+	if (rival) {
+		const diff = me.gold - rival.gold;
+		if (diff >= 3000) tags.push({ label: `Aplastó a su rival (+${formatCompact(diff)})`, good: true });
+		else if (diff >= 1200) tags.push({ label: 'Superó a su rival', good: true });
+		else if (diff <= -3000) tags.push({ label: `Aplastado por su rival (-${formatCompact(-diff)})`, good: false });
+		else if (diff <= -1200) tags.push({ label: 'Superado por su rival', good: false });
+	}
 	if (tops((p) => p.damage)) tags.push({ label: 'Más daño', good: true });
 	if (tops((p) => p.cs) && me.position !== 'UTILITY') tags.push({ label: 'Mejor farmeo', good: true });
 	if (tops((p) => p.vision)) tags.push({ label: 'Mejor visión', good: true });
@@ -330,6 +419,9 @@ function MatchCard({ match, region, version, runeTrees, index }: MatchCardProps)
 	const bestOfTeam = match.players.filter((p) => p.teamId === me.teamId).every((p) => p.place >= me.place);
 	const standing = bestOfTeam ? (me.win ? 'MVP' : 'ACE') : `${me.place}º`;
 	const tags = performanceTags(match);
+	const rival = laneRival(match);
+	const support = me.position === 'UTILITY';
+	const minutes = Math.max(1, match.duration / 60);
 	const damageShare = Math.round((me.damage / teamDamage(match)) * 100);
 
 	return (
@@ -337,7 +429,7 @@ function MatchCard({ match, region, version, runeTrees, index }: MatchCardProps)
 			<div className={`flex items-stretch ${tone.tint}`}>
 				<span aria-hidden className={`w-1 shrink-0 ${tone.bar}`} />
 
-				<div className='grid min-w-0 flex-1 grid-cols-1 items-center gap-x-5 gap-y-3 p-3 lg:grid-cols-[100px_auto_auto_minmax(0,1fr)] wide:grid-cols-[100px_auto_auto_minmax(0,1fr)_220px]'>
+				<div className='grid min-w-0 flex-1 grid-cols-1 items-center gap-x-3 gap-y-3 p-3 lg:grid-cols-[92px_160px_272px_minmax(0,1fr)] wide:grid-cols-[92px_160px_272px_minmax(0,1fr)_172px]'>
 					<div className='flex flex-wrap items-baseline gap-x-3 text-xs lg:block lg:space-y-0.5'>
 						<p className={`text-sm font-bold ${tone.text}`}>{tone.label}</p>
 						<p className='flex items-center gap-1.5 font-semibold'>
@@ -366,10 +458,19 @@ function MatchCard({ match, region, version, runeTrees, index }: MatchCardProps)
 							<GameIcon src={me.keystone && runeIcon(me.keystone)} alt='' className='size-[1.625rem] rounded-full bg-black/50' />
 							<GameIcon src={me.subStyle && runeIcon(me.subStyle)} alt='' className='size-[1.625rem] rounded-full bg-transparent p-1' />
 						</div>
+						{rival && (
+							<Tooltip content={<span className='font-semibold'>Rival de línea: {rival.name || rival.champion}</span>}>
+								<span className='ml-1 grid justify-items-center gap-0.5'>
+									<span className='text-[10px] leading-none font-bold text-muted'>VS</span>
+									<GameIcon src={championIcon(version, rival.champion)} alt={`Rival: ${rival.champion}`} className='size-7 rounded' />
+								</span>
+							</Tooltip>
+						)}
 					</div>
 
-					<div className='flex items-center gap-5'>
-						<div>
+					<div className='flex items-center gap-3'>
+						{/* Anchos fijos: asi KDA, estadisticas e items caen en la misma columna en todas las filas. */}
+						<div className='lg:w-28 lg:shrink-0'>
 							<p className='text-xl leading-tight font-bold whitespace-nowrap tabular-nums'>
 								{me.kills}
 								<span className='px-1 font-normal text-muted'>/</span>
@@ -383,11 +484,17 @@ function MatchCard({ match, region, version, runeTrees, index }: MatchCardProps)
 							<p>
 								<span className='font-semibold'>{Math.round(me.kp * 100)}%</span> <span className='text-muted'>KP</span>
 							</p>
+							{support ? (
+								<p>
+									<span className='font-semibold'>{me.vision}</span> <span className='text-muted'>visión ({(me.vision / minutes).toFixed(1)})</span>
+								</p>
+							) : (
+								<p>
+									<span className='font-semibold'>{me.cs}</span> <span className='text-muted'>CS ({csPerMinute(me.cs, match.duration)})</span>
+								</p>
+							)}
 							<p>
-								<span className='font-semibold'>{me.cs}</span> <span className='text-muted'>CS ({csPerMinute(me.cs, match.duration)})</span>
-							</p>
-							<p>
-								<span className='font-semibold'>{damageShare}%</span> <span className='text-muted'>daño</span>
+								<span className='font-semibold'>{Math.round(me.damage / minutes)}</span> <span className='text-muted'>DPM ({damageShare}%)</span>
 							</p>
 						</div>
 					</div>
@@ -395,7 +502,7 @@ function MatchCard({ match, region, version, runeTrees, index }: MatchCardProps)
 					<div className='grid min-w-0 gap-2'>
 						<div className='flex gap-1'>
 							{me.items.map((item, i) => (
-								<ItemIcon key={i} version={version} id={item} className={`size-7 ${i === 6 ? 'ml-1 rounded-full' : 'rounded'}`} />
+								<ItemIcon key={i} version={version} id={item} className={`size-7 lg:size-6 ${i === 6 ? 'ml-1 rounded-full' : 'rounded'}`} />
 							))}
 						</div>
 						<ul className='flex flex-wrap gap-1 text-[11px] leading-5 font-bold'>

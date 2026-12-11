@@ -20,7 +20,7 @@ export function SiteHeader() {
 					Mira<span className='text-accent-hi'>Top</span>
 				</Link>
 
-				<nav aria-label='Mis cuentas' className='flex items-stretch'>
+				<nav aria-label='Mis cuentas' className='flex items-center gap-1'>
 					{MY_ACCOUNTS.map((account) => {
 						const href = profileHref(account.region, account.gameName, account.tagLine);
 						const active = pathname === decodeURIComponent(href).toLowerCase();
@@ -29,20 +29,14 @@ export function SiteHeader() {
 								key={href}
 								href={href}
 								aria-current={active ? 'page' : undefined}
-								className={`group relative flex items-center gap-1.5 px-3 text-sm font-semibold transition-colors ${
-									active ? 'text-fg' : 'text-muted hover:text-fg'
+								className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-semibold transition-colors ${
+									active ? 'bg-fg/10 text-fg' : 'text-muted hover:bg-fg/5 hover:text-fg'
 								}`}
 							>
 								{account.gameName}
 								<span className='hidden text-[10px] font-medium tracking-wider text-muted sm:inline'>
 									{REGIONS[account.region].label}
 								</span>
-								<span
-									aria-hidden
-									className={`absolute inset-x-3 -bottom-px h-px origin-left bg-accent-hi shadow-[0_0_10px_1px_var(--accent)] transition-transform duration-300 ease-out-expo ${
-										active ? 'scale-x-100' : 'scale-x-0 group-hover:scale-x-100'
-									}`}
-								/>
 							</Link>
 						);
 					})}
