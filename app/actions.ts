@@ -5,11 +5,14 @@ import { updateTag } from 'next/cache';
 import { WATCHED_TAG, watchPlayer } from '@/lib/bot';
 import { isRegion, parseRiotId } from '@/lib/regions';
 import { playerTag } from '@/lib/riot/api';
+import { tftTag } from '@/lib/tft/api';
 
 /** Descarta el cache del jugador (perfil, rango e ids de partidas) y re-renderiza la ruta. */
-export async function refreshPlayer(puuid: string): Promise<void> {
+export async function refreshPlayer(puuid: string, tftPuuid?: string): Promise<void> {
 	if (!/^[\w-]{40,100}$/.test(puuid)) return;
 	updateTag(playerTag(puuid));
+	// TFT identifica al jugador con otro PUUID y cachea con su propio tag.
+	if (tftPuuid && /^[\w-]{40,100}$/.test(tftPuuid)) updateTag(tftTag(tftPuuid));
 }
 
 /**

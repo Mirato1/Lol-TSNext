@@ -7,7 +7,7 @@ import { refreshPlayer } from '@/app/actions';
 const COOLDOWN_SECONDS = 30;
 
 /** Pide datos frescos a Riot. El enfriamiento cuida el rate limit de la key. */
-export function RefreshButton({ puuid }: { puuid: string }) {
+export function RefreshButton({ puuid, tftPuuid }: { puuid: string; tftPuuid?: string }) {
 	const [pending, startTransition] = useTransition();
 	const [cooldown, setCooldown] = useState(0);
 
@@ -23,7 +23,7 @@ export function RefreshButton({ puuid }: { puuid: string }) {
 			disabled={pending || cooldown > 0}
 			onClick={() => {
 				setCooldown(COOLDOWN_SECONDS);
-				startTransition(() => refreshPlayer(puuid));
+				startTransition(() => refreshPlayer(puuid, tftPuuid));
 			}}
 			className='btn h-9 px-4 text-xs'
 		>
