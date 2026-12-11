@@ -364,24 +364,16 @@ function performanceTags(match: MatchSummary): { label: string; good: boolean }[
 	const { me, players } = match;
 	const tops = (pick: (p: PlayerLine) => number) => players.every((p) => pick(p) <= pick(me)) && pick(me) > 0;
 	const tags: { label: string; good: boolean }[] = [];
-	// Diferencia de oro contra el rival de linea al final de la partida.
-	const rival = laneRival(match);
-	if (rival) {
-		const diff = me.gold - rival.gold;
-		if (diff >= 3000) tags.push({ label: `Aplastó a su rival (+${formatCompact(diff)})`, good: true });
-		else if (diff >= 1200) tags.push({ label: 'Superó a su rival', good: true });
-		else if (diff <= -3000) tags.push({ label: `Aplastado por su rival (-${formatCompact(-diff)})`, good: false });
-		else if (diff <= -1200) tags.push({ label: 'Superado por su rival', good: false });
-	}
+	// De mas a menos importante: las primeras son las que quedan a la vista en la fila.
 	if (tops((p) => p.damage)) tags.push({ label: 'Más daño', good: true });
-	if (tops((p) => p.cs) && me.position !== 'UTILITY') tags.push({ label: 'Mejor farmeo', good: true });
-	if (tops((p) => p.vision)) tags.push({ label: 'Mejor visión', good: true });
-	if (tops((p) => p.gold)) tags.push({ label: 'Más oro', good: true });
 	if (me.deaths === 0) tags.push({ label: 'Sin muertes', good: true });
-	if (me.kp >= 0.75) tags.push({ label: 'KP alto', good: true });
 	if (me.deaths >= 8 && players.every((p) => p.deaths <= me.deaths)) tags.push({ label: 'Más muertes', good: false });
+	if (tops((p) => p.cs) && me.position !== 'UTILITY') tags.push({ label: 'Mejor farmeo', good: true });
+	if (me.kp >= 0.75) tags.push({ label: 'KP alto', good: true });
 	if (me.kp > 0 && me.kp < 0.3) tags.push({ label: 'Poca participación', good: false });
-	return tags.slice(0, 3);
+	if (tops((p) => p.gold)) tags.push({ label: 'Más oro', good: true });
+	if (tops((p) => p.vision)) tags.push({ label: 'Mejor visión', good: true });
+	return tags;
 }
 
 interface MatchCardProps {
@@ -420,6 +412,22 @@ function MatchCard({ match, region, version, runeTrees, index }: MatchCardProps)
 	const standing = bestOfTeam ? (me.win ? 'MVP' : 'ACE') : `${me.place}º`;
 	const tags = performanceTags(match);
 	const rival = laneRival(match);
+	// Diferencia de oro contra el rival de linea al final de la partida.
+	const rivalDiff = rival ? me.gold - rival.gold : null;
+	// Insignias secundarias, de mas a menos importante (multikill, desempeño, primera sangre): entran las que caben y el resto queda en un "+N" con tooltip, para que la fila no crezca.
+	const extras = [
+		...(multikill ? [{ label: multikill, className: 'bg-accent text-white' }] : []),
+		...tags.map((tag) => ({ label: tag.label, className: `border ${tag.good ? 'border-win/40 text-win' : 'border-loss/50 text-loss'}` })),
+		...(me.firstBlood ? [{ label: 'Primera sangre', className: 'bg-fg/10 text-fg/80' }] : []),
+	];
+	// Entran las que quepan en el ancho de la columna (medido en caracteres); el chip del rival ya ocupa parte.
+	let budget = rivalDiff !== null && Math.abs(rivalDiff) >= 500 ? 14 : 24;
+	const visible = extras.filter((chip) => {
+		if (chip.label.length > budget) return false;
+		budget -= chip.label.length + 2;
+		return true;
+	});
+	const hidden = extras.filter((chip) => !visible.includes(chip));
 	const support = me.position === 'UTILITY';
 	const minutes = Math.max(1, match.duration / 60);
 	const damageShare = Math.round((me.damage / teamDamage(match)) * 100);
@@ -505,7 +513,7 @@ function MatchCard({ match, region, version, runeTrees, index }: MatchCardProps)
 								<ItemIcon key={i} version={version} id={item} className={`size-7 lg:size-6 ${i === 6 ? 'ml-1 rounded-full' : 'rounded'}`} />
 							))}
 						</div>
-						<ul className='flex flex-wrap gap-1 text-[11px] leading-5 font-bold'>
+						<ul className='flex flex-wrap gap-1 text-[11px] leading-5 font-bold whitespace-nowrap lg:flex-nowrap lg:overflow-hidden'>
 							{!match.remake && (
 								<li
 									title='Puesto según el puntaje de la partida'
@@ -516,16 +524,48 @@ function MatchCard({ match, region, version, runeTrees, index }: MatchCardProps)
 									{standing}
 								</li>
 							)}
-							{multikill && <li className='rounded bg-accent px-1.5 text-white'>{multikill}</li>}
-							{me.firstBlood && <li className='rounded bg-fg/10 px-1.5 text-fg/80'>Primera sangre</li>}
-							{tags.map((tag) => (
-								<li
-									key={tag.label}
-									className={`rounded border px-1.5 font-semibold ${tag.good ? 'border-win/40 text-win' : 'border-loss/50 text-loss'}`}
-								>
-									{tag.label}
+							{rivalDiff !== null && Math.abs(rivalDiff) >= 500 && (
+								<li>
+									<Tooltip
+										content={
+											<span>
+												Oro contra su rival de línea al final de la partida:{' '}
+												<span className='font-bold'>
+													{rivalDiff > 0 ? '+' : '-'}
+													{formatCompact(Math.abs(rivalDiff))}
+												</span>
+											</span>
+										}
+									>
+										<span className={`rounded border px-1.5 tabular-nums ${rivalDiff > 0 ? 'border-win/40 text-win' : 'border-loss/50 text-loss'}`}>
+											vs {rivalDiff > 0 ? '+' : '-'}
+											{formatCompact(Math.abs(rivalDiff))}
+										</span>
+									</Tooltip>
+								</li>
+							)}
+							{visible.map((chip) => (
+								<li key={chip.label} className={`rounded px-1.5 font-semibold ${chip.className}`}>
+									{chip.label}
 								</li>
 							))}
+							{hidden.length > 0 && (
+								<li>
+									<Tooltip
+										content={
+											<span className='grid gap-1'>
+												{hidden.map((chip) => (
+													<span key={chip.label} className='font-semibold'>
+														{chip.label}
+													</span>
+												))}
+											</span>
+										}
+									>
+										<span className='rounded bg-fg/10 px-1.5 text-fg/80'>+{hidden.length}</span>
+									</Tooltip>
+								</li>
+							)}
 						</ul>
 					</div>
 
