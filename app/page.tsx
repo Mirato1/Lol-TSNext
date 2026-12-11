@@ -4,9 +4,11 @@ import { HeroScene } from '@/components/home/hero-scene';
 import { MainsShowcase, type MainChampion } from '@/components/home/mains-showcase';
 import { RecentSearches } from '@/components/home/recent-searches';
 import { ResultsMarquee, type MarqueeEntry } from '@/components/home/results-marquee';
+import { WatchedTable } from '@/components/home/watched-table';
 import { SearchForm } from '@/components/search-form';
 import { MY_ACCOUNTS, type TrackedAccount } from '@/lib/accounts';
 import { championSplash } from '@/lib/assets';
+import { getWatched } from '@/lib/bot';
 import { getAccount, getMatchPage, getOverview, type PlayerOverview } from '@/lib/riot/api';
 import { getVersion } from '@/lib/riot/ddragon';
 import type { MatchSummary } from '@/lib/riot/types';
@@ -36,7 +38,7 @@ async function loadAccount(account: TrackedAccount): Promise<AccountData> {
 }
 
 export default async function Home() {
-	const [version, accounts] = await Promise.all([getVersion(), Promise.all(MY_ACCOUNTS.map(loadAccount))]);
+	const [version, accounts, watched] = await Promise.all([getVersion(), Promise.all(MY_ACCOUNTS.map(loadAccount)), getWatched()]);
 
 	// Campeones con mas maestria entre todas las cuentas, sin repetir.
 	const mains = new Map<string, MainChampion>();
@@ -98,6 +100,16 @@ export default async function Home() {
 					<h2 className='display text-4xl font-black sm:text-6xl'>Los que más juego</h2>
 					<p className='mt-3 mb-8 max-w-[60ch] text-muted'>Mis campeones con más puntos de maestría entre las dos cuentas.</p>
 					<MainsShowcase mains={mainList} version={version} />
+				</section>
+			)}
+
+			{watched && watched.length > 0 && (
+				<section className='mx-auto max-w-[1400px] px-4 pb-20 sm:px-6 lg:pb-28'>
+					<h2 className='display text-4xl font-black sm:text-6xl'>Seguidos por el bot</h2>
+					<p className='mt-3 mb-8 max-w-[60ch] text-muted'>
+						Los jugadores que sigue niki-bot en Discord, ordenados por rango. El número en color es el LP de los últimos 7 días.
+					</p>
+					<WatchedTable players={watched} />
 				</section>
 			)}
 		</main>

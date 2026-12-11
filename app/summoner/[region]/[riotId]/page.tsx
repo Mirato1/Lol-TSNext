@@ -17,10 +17,12 @@ import { RankCard } from '@/components/profile/rank-card';
 import { RefreshButton } from '@/components/profile/refresh-button';
 import { HistorySkeleton, ProfileSkeleton } from '@/components/profile/skeletons';
 import { StateMessage } from '@/components/profile/state-message';
+import { TrackButton } from '@/components/profile/track-button';
 import { analyze } from '@/lib/analysis';
 import { championIcon, championSplash, profileIcon } from '@/lib/assets';
 import { formatCompact } from '@/lib/format';
-import { getLpSeries, lpByDay, type LpQueue } from '@/lib/lp';
+import { botConfigured, getWatched } from '@/lib/bot';
+import { attachLp, getLpSeries, lpByDay, type LpQueue } from '@/lib/lp';
 import { QUEUE_FILTERS, resolveQueueFilter } from '@/lib/queues';
 import { REGIONS, isRegion, parseRiotId, profileHref, type RegionId } from '@/lib/regions';
 import {
@@ -156,6 +158,11 @@ async function Profile({ region, gameName, tagLine, filterId, view }: ProfilePro
 						</h1>
 						<div style={{ '--i': 3 } as React.CSSProperties} className='rise mt-4 flex flex-wrap items-center gap-3'>
 							<RefreshButton puuid={account.puuid} />
+							{botConfigured() && (
+								<Suspense fallback={null}>
+									<Track region={region} gameName={account.gameName} tagLine={account.tagLine} puuid={account.puuid} />
+								</Suspense>
+							)}
 							{live && <LiveBadge live={live} />}
 						</div>
 					</div>
@@ -278,6 +285,7 @@ async function History({ region, puuid, version, queue, queues }: HistoryProps) 
 	const lpSeries = lpQueue ? getLpSeries(puuid, lpQueue) : Promise.resolve(null);
 	try {
 		page = await getMatchPage(region, puuid, 0, queue);
+		await attachLp(page.matches, puuid);
 	} catch (error) {
 		const { title, detail } = describeRiotError(error);
 		return <StateMessage title={title} detail={detail} />;
@@ -340,4 +348,12 @@ async function LpTrend({ puuid }: { puuid: string }) {
 			{flex && <LpCard title='Flex' series={flex} />}
 		</>
 	);
+}
+
+/** Boton para que el bot siga al jugador, o la marca de que ya lo sigue. */
+async function Track({ region, gameName, tagLine, puuid }: { region: RegionId; gameName: string; tagLine: string; puuid: string }) {
+	const watched = await getWatched();
+	// Si la lista no esta disponible (bot sin actualizar) no se ofrece el boton.
+	if (!watched) return null;
+	return <TrackButton region={region} gameName={gameName} tagLine={tagLine} tracked={watched.some((player) => player.puuid === puuid)} />;
 }
