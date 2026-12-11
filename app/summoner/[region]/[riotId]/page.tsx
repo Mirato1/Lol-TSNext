@@ -379,7 +379,7 @@ async function Track({ region, gameName, tagLine, puuid }: { region: RegionId; g
 	const watched = await getWatched();
 	// Si la lista no esta disponible (bot sin actualizar) no se ofrece el boton.
 	if (!watched) return null;
-	return <TrackButton region={region} gameName={gameName} tagLine={tagLine} tracked={watched.some((player) => player.puuid === puuid)} />;
+	return <TrackButton region={region} gameName={gameName} tagLine={tagLine} tracked={watched.some((player) => player.puuid === puuid || (player.gameName === gameName && player.tagLine === tagLine))} />;
 }
 
 /**

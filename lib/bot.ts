@@ -36,6 +36,8 @@ export interface WatchedPlayer {
 	region: RegionId | null;
 	solo: WatchedRank | null;
 	flex: WatchedRank | null;
+	/** Rango de TFT; null si no se sigue en TFT o si el bot todavia no lo informa. */
+	tft: WatchedRank | null;
 }
 
 interface BotRank {
@@ -51,6 +53,7 @@ interface BotWatched {
 	region: string;
 	solo: BotRank | null;
 	flex: BotRank | null;
+	tft?: BotRank | null;
 }
 
 const toRank = (rank: BotRank | null): WatchedRank | null =>
@@ -74,6 +77,7 @@ export async function getWatched(): Promise<WatchedPlayer[] | null> {
 				region: REGION_IDS.find((id) => REGIONS[id].platform === player.region.toLowerCase()) ?? null,
 				solo: toRank(player.solo),
 				flex: toRank(player.flex),
+				tft: toRank(player.tft ?? null),
 			};
 		});
 	} catch {

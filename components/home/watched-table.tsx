@@ -33,25 +33,30 @@ function RankCell({ rank }: { rank: WatchedRank | null }) {
 	);
 }
 
-/** Tabla de posiciones de los jugadores que sigue el bot, ordenada por rango de Solo/Duo. */
+/** Tabla de posiciones de los jugadores que sigue el bot, ordenada por rango de Solo/Duo. Suma TFT cuando el bot lo informa. */
 export function WatchedTable({ players }: { players: WatchedPlayer[] }) {
-	const sorted = [...players].sort((a, b) => strength(b.solo) - strength(a.solo) || strength(b.flex) - strength(a.flex));
+	const sorted = [...players].sort(
+		(a, b) => strength(b.solo) - strength(a.solo) || strength(b.flex) - strength(a.flex) || strength(b.tft) - strength(a.tft),
+	);
+	// La columna de TFT solo aparece si el bot informa ese rango para alguien.
+	const showTft = players.some((player) => player.tft !== null);
 
 	return (
 		<div className='panel overflow-hidden'>
 			<div className='overflow-x-auto'>
-				<table className='w-full min-w-[560px] text-left'>
+				<table className={`w-full text-left ${showTft ? 'min-w-[720px]' : 'min-w-[560px]'}`}>
 					<thead>
 						<tr className='kicker border-b border-line'>
 							<th className='w-12 py-3 pl-4 font-semibold'>N.º</th>
 							<th className='py-3 font-semibold'>Jugador</th>
 							<th className='py-3 font-semibold'>Solo/Duo</th>
 							<th className='py-3 pr-4 font-semibold'>Flex</th>
+							{showTft && <th className='py-3 pr-4 font-semibold'>TFT</th>}
 						</tr>
 					</thead>
 					<tbody>
 						{sorted.map((player, i) => (
-							<tr key={player.puuid} className='border-b border-line transition-colors last:border-0 hover:bg-fg/[0.04]'>
+							<tr key={`${player.gameName}#${player.tagLine}`} className='border-b border-line transition-colors last:border-0 hover:bg-fg/[0.04]'>
 								<td className='py-2.5 pl-4 text-sm font-bold text-muted tabular-nums'>{i + 1}</td>
 								<td className='py-2.5 pr-4'>
 									{player.region ? (
@@ -74,6 +79,22 @@ export function WatchedTable({ players }: { players: WatchedPlayer[] }) {
 								<td className='py-2.5 pr-4'>
 									<RankCell rank={player.flex} />
 								</td>
+								{showTft && (
+									<td className='py-2.5 pr-4'>
+										{player.tft && player.region ? (
+											<Link
+												href={`${profileHref(player.region, player.gameName, player.tagLine)}?vista=tft`}
+												prefetch={false}
+												aria-label={`Perfil de TFT de ${player.gameName}`}
+												className='inline-block rounded-md transition-opacity hover:opacity-75'
+											>
+												<RankCell rank={player.tft} />
+											</Link>
+										) : (
+											<RankCell rank={player.tft} />
+										)}
+									</td>
+								)}
 							</tr>
 						))}
 					</tbody>

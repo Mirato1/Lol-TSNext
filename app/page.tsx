@@ -112,7 +112,7 @@ export default async function Home() {
 				<section className='mx-auto max-w-[1400px] px-4 pb-20 sm:px-6 lg:pb-28'>
 					<h2 className='display text-4xl font-black sm:text-6xl'>Seguidos por el bot</h2>
 					<p className='mt-3 mb-8 max-w-[60ch] text-muted'>
-						Los jugadores que sigue niki-bot en Discord, ordenados por rango. El número en color es el LP de los últimos 7 días.
+						Los jugadores que sigue niki-bot en Discord, en LoL y TFT, ordenados por rango. El número en color es el LP de los últimos 7 días.
 					</p>
 					{/* Promo del bot: de ahi salen estos datos. */}
 					<a
