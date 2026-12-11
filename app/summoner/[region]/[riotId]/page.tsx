@@ -10,6 +10,7 @@ import { LiveBadge } from '@/components/live-badge';
 import { ActivityCalendar } from '@/components/profile/activity-calendar';
 import { AnalysisPanel } from '@/components/profile/analysis-panel';
 import { ChampionPanel } from '@/components/profile/champion-panel';
+import { DuosPanel } from '@/components/profile/duos-panel';
 import { LivePanel } from '@/components/profile/live-panel';
 import { LpChart } from '@/components/profile/lp-chart';
 import { MasteryGrid } from '@/components/profile/mastery-grid';
@@ -24,6 +25,7 @@ import { TftHistory } from '@/components/tft/tft-history';
 import { TrackButton } from '@/components/profile/track-button';
 import { analyze } from '@/lib/analysis';
 import { championReport } from '@/lib/champion';
+import { findDuos } from '@/lib/duos';
 import { championIcon, championSplash, profileIcon } from '@/lib/assets';
 import { formatCompact } from '@/lib/format';
 import { botConfigured, getWatched } from '@/lib/bot';
@@ -37,6 +39,7 @@ import {
 	getAllMasteries,
 	getAnalysisMatches,
 	getChampionMatches,
+	getRecentSample,
 	getLiveDetail,
 	getMatchPage,
 	getOverview,
@@ -51,6 +54,7 @@ const VIEWS = {
 	partidas: 'Partidas',
 	analisis: 'Análisis',
 	maestria: 'Maestría',
+	duos: 'Compañeros',
 	'en-vivo': 'En vivo',
 } as const;
 
@@ -279,7 +283,7 @@ async function Profile({ region, gameName, tagLine, filterId, view: requested, g
 					{view === 'partidas' && (
 						<>
 							<ChampionStats version={version} href={href} />
-							<PlayedWith region={region} />
+							<PlayedWith region={region} href={`${href}?vista=duos`} />
 						</>
 					)}
 					{/* En el detalle de un campeon: con quien jugo esas partidas. */}
@@ -318,6 +322,11 @@ async function Profile({ region, gameName, tagLine, filterId, view: requested, g
 					{view === 'analisis' && (
 						<Suspense fallback={<HistorySkeleton />}>
 							<Analysis region={region} puuid={account.puuid} />
+						</Suspense>
+					)}
+					{view === 'duos' && (
+						<Suspense fallback={<HistorySkeleton />}>
+							<Duos region={region} puuid={account.puuid} version={version} player={{ gameName: account.gameName, tagLine: account.tagLine }} />
 						</Suspense>
 					)}
 					{view === 'en-vivo' && (
@@ -448,6 +457,20 @@ async function Champion({ region, puuid, version, champion: requested, href }: {
 				)}
 			</div>
 		);
+	} catch (error) {
+		const { title, detail } = describeRiotError(error);
+		return <StateMessage title={title} detail={detail} />;
+	}
+}
+
+/** Compañeros frecuentes sobre la muestra amplia de partidas recientes. */
+async function Duos({ region, puuid, version, player }: { region: RegionId; puuid: string; version: string; player: { gameName: string; tagLine: string } }) {
+	try {
+		const report = findDuos(await getRecentSample(region, puuid));
+		if (report.duos.length === 0) {
+			return <StateMessage title='Sin compañeros frecuentes' detail={`No repitió equipo con nadie en sus ${report.games} partidas recientes.`} />;
+		}
+		return <DuosPanel report={report} region={region} player={player} version={version} now={Date.now()} />;
 	} catch (error) {
 		const { title, detail } = describeRiotError(error);
 		return <StateMessage title={title} detail={detail} />;

@@ -97,7 +97,7 @@ export function ChampionStats({ version, href }: { version: string; href: string
 }
 
 /** Companeros de equipo que se repiten en las partidas cargadas. */
-export function PlayedWith({ region }: { region: RegionId }) {
+export function PlayedWith({ region, href }: { region: RegionId; href?: string }) {
 	const { matches } = useProfileMatches();
 	const byMate = new Map<string, { player: PlayerLine; games: number; wins: number }>();
 	for (const m of matches) {
@@ -113,7 +113,14 @@ export function PlayedWith({ region }: { region: RegionId }) {
 
 	return (
 		<section className='panel p-4'>
-			<h2 className='kicker'>Jugó con</h2>
+			<div className='flex items-center justify-between'>
+				<h2 className='kicker'>Jugó con</h2>
+				{href && (
+					<Link href={href} scroll={false} className='text-xs font-semibold text-accent-hi hover:underline'>
+						Ver todos
+					</Link>
+				)}
+			</div>
 			<ul className='mt-3 grid gap-px'>
 				{mates.map(({ player, games, wins }) => {
 					const rate = percent(wins, games);

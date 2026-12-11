@@ -264,22 +264,29 @@ export const CHAMPION_SAMPLE = 40;
 
 /**
  * Partidas recientes del jugador con un campeon. Riot no deja filtrar el historial por campeon,
- * asi que se traen las ultimas de todas las colas mas las clasificatorias recientes y se filtran aca.
+ * asi que se filtra la muestra amplia de partidas recientes.
  */
 export async function getChampionMatches(
 	region: RegionId,
 	puuid: string,
 	champion: string,
 ): Promise<{ matches: MatchSummary[]; sample: number }> {
-	// Se suman las clasificatorias del analisis: si juega mucho ARAM o normales, las ultimas 40 casi no las incluyen.
+	const all = await getRecentSample(region, puuid);
+	const wanted = champion.toLowerCase();
+	return { matches: all.filter((m) => m.me.champion.toLowerCase() === wanted), sample: all.length };
+}
+
+/**
+ * Muestra amplia de partidas recientes, de la mas nueva a la mas vieja: las ultimas de todas las colas
+ * mas las clasificatorias del analisis (si juega mucho ARAM o normales, las ultimas 40 casi no las incluyen).
+ */
+export async function getRecentSample(region: RegionId, puuid: string): Promise<MatchSummary[]> {
 	const [recent, ranked] = await Promise.all([
 		getMatchPage(region, puuid, 0, undefined, { count: CHAMPION_SAMPLE }),
 		getMatchPage(region, puuid, 0, undefined, { count: ANALYSIS_SAMPLE, type: 'ranked' }).catch(() => null),
 	]);
 	const byId = new Map([...recent.matches, ...(ranked?.matches ?? [])].map((m) => [m.id, m]));
-	const all = [...byId.values()].sort((a, b) => b.endedAt - a.endedAt);
-	const wanted = champion.toLowerCase();
-	return { matches: all.filter((m) => m.me.champion.toLowerCase() === wanted), sample: all.length };
+	return [...byId.values()].sort((a, b) => b.endedAt - a.endedAt);
 }
 
 const ANALYSIS_SAMPLE = 20;
