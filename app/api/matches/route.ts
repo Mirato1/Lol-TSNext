@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { isRegion } from '@/lib/regions';
+import { attachLp } from '@/lib/lp';
 import { getMatchPage } from '@/lib/riot/api';
 import { RiotError, describeRiotError } from '@/lib/riot/client';
 
@@ -21,7 +22,9 @@ export async function GET(request: NextRequest) {
 	}
 
 	try {
-		return NextResponse.json(await getMatchPage(region, puuid, start, queue));
+		const page = await getMatchPage(region, puuid, start, queue);
+		await attachLp(page.matches, puuid);
+		return NextResponse.json(page);
 	} catch (error) {
 		const status = error instanceof RiotError ? error.status : 500;
 		return NextResponse.json({ error: describeRiotError(error).detail }, { status: status === 429 ? 429 : 502 });

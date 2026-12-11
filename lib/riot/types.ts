@@ -185,6 +185,8 @@ export interface MatchSummary {
 	/** Segundos. */
 	duration: number;
 	remake: boolean;
+	/** LP ganado o perdido en esta partida, cuando el historial del bot permite saberlo. */
+	lp?: number;
 	multikill: number;
 	me: PlayerLine;
 	players: PlayerLine[];

@@ -439,7 +439,15 @@ function MatchCard({ match, region, version, runeTrees, index }: MatchCardProps)
 
 				<div className='grid min-w-0 flex-1 grid-cols-1 items-center gap-x-3 gap-y-3 p-3 lg:grid-cols-[92px_160px_272px_minmax(0,1fr)] wide:grid-cols-[92px_160px_272px_minmax(0,1fr)_172px]'>
 					<div className='flex flex-wrap items-baseline gap-x-3 text-xs lg:block lg:space-y-0.5'>
-						<p className={`text-sm font-bold ${tone.text}`}>{tone.label}</p>
+						<p className={`text-sm font-bold ${tone.text}`}>
+							{tone.label}
+							{match.lp !== undefined && match.lp !== 0 && (
+								<span className='ml-1.5 text-xs tabular-nums' title='Según el historial de LP del bot'>
+									{match.lp > 0 ? '+' : ''}
+									{match.lp} LP
+								</span>
+							)}
+						</p>
 						<p className='flex items-center gap-1.5 font-semibold'>
 							{me.position && <GameIcon src={positionIcon(me.position)} alt={POSITION_NAMES[me.position] ?? ''} className='size-3.5 bg-transparent' />}
 							{match.queue}

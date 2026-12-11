@@ -1,10 +1,11 @@
 import 'server-only';
+import { botFetch } from './bot';
+import type { MatchSummary } from './riot/types';
 
 /*
  * Historial de LP. Riot solo entrega el LP actual, asi que la serie sale de niki-bot,
  * que guarda una foto del rango cada vez que cambia (tabla lp_history) y la expone en
  * GET /internal/lp-history. Solo hay datos de las cuentas que el bot sigue.
- * Sin NIKI_BOT_URL y NIKI_INTERNAL_SECRET todo esto devuelve null y la UI no lo muestra.
  */
 
 export type LpQueue = 'RANKED_SOLO_5x5' | 'RANKED_FLEX_SR';
@@ -28,19 +29,11 @@ interface BotPoint {
 }
 
 export async function getLpSeries(puuid: string, queue: LpQueue): Promise<LpPoint[] | null> {
-	const base = process.env.NIKI_BOT_URL;
-	const secret = process.env.NIKI_INTERNAL_SECRET;
-	if (!base || !secret) return null;
-
 	try {
-		// Tolera que la variable venga sin esquema (ej. "mi-bot.up.railway.app").
-		const origin = /^https?:\/\//.test(base) ? base : `https://${base}`;
-		const url = `${origin.replace(/\/$/, '')}/internal/lp-history?puuid=${encodeURIComponent(puuid)}&queue=${queue}`;
-		const res = await fetch(url, {
-			headers: { Authorization: `Bearer ${secret}` },
+		const res = await botFetch(`/internal/lp-history?puuid=${encodeURIComponent(puuid)}&queue=${queue}`, {
 			next: { revalidate: 120, tags: [`player:${puuid}`] },
 		});
-		if (!res.ok) return null;
+		if (!res?.ok) return null;
 		const body = (await res.json()) as { points?: BotPoint[] };
 		return (body.points ?? [])
 			.map((point) => ({
@@ -76,4 +69,29 @@ export function lpByDay(series: LpPoint[]): Record<string, number> {
 		previous = point;
 	}
 	return result;
+}
+
+const QUEUE_OF: Record<number, LpQueue> = { 420: 'RANKED_SOLO_5x5', 440: 'RANKED_FLEX_SR' };
+// El bot revisa el rango cada pocos minutos: el registro de una partida aparece poco despues de que termina.
+const SLACK = 60_000;
+const WINDOW = 25 * 60_000;
+
+/**
+ * Completa `lp` en las partidas clasificatorias: la diferencia entre el ultimo registro de LP
+ * anterior al final de la partida y el primero que aparece despues, si llega dentro de la ventana.
+ * Sin un registro claro no se asigna nada: es preferible no mostrar a mostrar un numero dudoso.
+ */
+export async function attachLp(matches: MatchSummary[], puuid: string): Promise<void> {
+	const queues = [...new Set(matches.map((m) => QUEUE_OF[m.queueId]).filter((q): q is LpQueue => q !== undefined))];
+	if (queues.length === 0) return;
+	const series = new Map(await Promise.all(queues.map(async (queue) => [queue, await getLpSeries(puuid, queue)] as const)));
+
+	for (const match of matches) {
+		const queue = QUEUE_OF[match.queueId];
+		const points = queue && series.get(queue);
+		if (!points || match.remake) continue;
+		const before = points.findLast((point) => point.at <= match.endedAt + SLACK);
+		const after = points.find((point) => point.at > match.endedAt + SLACK && point.at <= match.endedAt + WINDOW);
+		if (before && after) match.lp = after.total - before.total;
+	}
 }
