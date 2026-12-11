@@ -71,12 +71,12 @@ export default async function Home() {
 				</div>
 
 				<div className='mx-auto flex w-full max-w-[1400px] flex-1 flex-col justify-center px-4 pt-[38vh] pb-10 sm:px-6 lg:pt-10'>
-					<h1 className='rise display max-w-[13ch] text-[clamp(2.6rem,11vw,4rem)] font-black text-balance lg:text-[clamp(4rem,5.6vw,5.75rem)]'>
-						Soy Mirato y te enseño a jugar{' '}
-						<span className='text-accent-hi [text-shadow:0_0_42px_rgb(207_47_42/0.75)]'>Top</span>
+					<h1 className='rise display max-w-[15ch] text-[clamp(2.6rem,11vw,4rem)] font-black text-balance lg:text-[clamp(4rem,5.6vw,5.75rem)]'>
+						Tus partidas de LoL,{' '}
+						<span className='text-accent-hi [text-shadow:0_0_42px_rgb(207_47_42/0.75)]'>al detalle</span>
 					</h1>
 					<p style={{ '--i': 1 } as React.CSSProperties} className='rise mt-5 max-w-[44ch] text-base leading-relaxed text-fg/75 sm:text-lg'>
-						Seguí mis dos cuentas en vivo o buscá a cualquier jugador por Riot ID. Rápido y sin vueltas.
+						Buscá cualquier jugador por Riot ID y mirá su rango, builds, runas, LP y en qué puede mejorar. Rápido y sin anuncios.
 					</p>
 					<div id='buscar' style={{ '--i': 2 } as React.CSSProperties} className='rise mt-8 scroll-mt-24'>
 						<SearchForm variant='hero' />
