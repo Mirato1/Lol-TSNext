@@ -33,7 +33,9 @@ export async function getLpSeries(puuid: string, queue: LpQueue): Promise<LpPoin
 	if (!base || !secret) return null;
 
 	try {
-		const url = `${base.replace(/\/$/, '')}/internal/lp-history?puuid=${encodeURIComponent(puuid)}&queue=${queue}`;
+		// Tolera que la variable venga sin esquema (ej. "mi-bot.up.railway.app").
+		const origin = /^https?:\/\//.test(base) ? base : `https://${base}`;
+		const url = `${origin.replace(/\/$/, '')}/internal/lp-history?puuid=${encodeURIComponent(puuid)}&queue=${queue}`;
 		const res = await fetch(url, {
 			headers: { Authorization: `Bearer ${secret}` },
 			next: { revalidate: 120, tags: [`player:${puuid}`] },
