@@ -73,11 +73,15 @@ export function MatchHistory({ region, puuid, version, queue, initial, runeTrees
 			active ? 'bg-accent/25 text-accent-hi' : 'text-fg/65 hover:bg-fg/10 hover:text-fg'
 		}`;
 	const divider = <span aria-hidden className='h-5 w-px shrink-0 bg-line-strong' />;
+	// Sin colas (detalle de un campeon) puede no quedar ningun filtro que mostrar.
+	const hasFilters = queues.length > 0 || lanes.length > 1 || champions.length > 1;
 
 	return (
 		<div className='grid grid-cols-1 gap-2'>
 			{/* Todos los filtros en un solo lugar: cola, linea y campeon. */}
+			{hasFilters && (
 			<div className='panel flex items-center gap-3 overflow-x-auto px-2 py-1.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden'>
+				{queues.length > 0 && (
 				<nav aria-label='Filtrar por cola' className='flex items-center gap-0.5'>
 					{queues.map((option) => (
 						<Link
@@ -91,9 +95,10 @@ export function MatchHistory({ region, puuid, version, queue, initial, runeTrees
 						</Link>
 					))}
 				</nav>
+				)}
 				{lanes.length > 1 && (
 					<>
-						{divider}
+						{queues.length > 0 && divider}
 						<div role='group' aria-label='Filtrar por línea' className='flex items-center gap-0.5'>
 							{lanes.map((position) => (
 								<button
@@ -115,7 +120,7 @@ export function MatchHistory({ region, puuid, version, queue, initial, runeTrees
 				)}
 				{champions.length > 1 && (
 					<>
-						{divider}
+						{(queues.length > 0 || lanes.length > 1) && divider}
 						<div role='group' aria-label='Filtrar por campeón' className='flex items-center gap-1'>
 							{champions.map((id) => (
 								<button
@@ -148,6 +153,7 @@ export function MatchHistory({ region, puuid, version, queue, initial, runeTrees
 					</button>
 				)}
 			</div>
+			)}
 
 			{shown.length === 0 ? (
 				<StateMessage title='Sin partidas' detail='No hay partidas recientes con estos filtros. Probá con otra cola o quitá un filtro.' />

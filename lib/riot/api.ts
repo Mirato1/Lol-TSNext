@@ -259,6 +259,29 @@ export async function getBuild(region: RegionId, matchId: string, puuid: string,
 	return { purchases, skills, spells };
 }
 
+// Igual que la actividad: los detalles de esas partidas ya suelen estar cacheados.
+export const CHAMPION_SAMPLE = 40;
+
+/**
+ * Partidas recientes del jugador con un campeon. Riot no deja filtrar el historial por campeon,
+ * asi que se traen las ultimas de todas las colas mas las clasificatorias recientes y se filtran aca.
+ */
+export async function getChampionMatches(
+	region: RegionId,
+	puuid: string,
+	champion: string,
+): Promise<{ matches: MatchSummary[]; sample: number }> {
+	// Se suman las clasificatorias del analisis: si juega mucho ARAM o normales, las ultimas 40 casi no las incluyen.
+	const [recent, ranked] = await Promise.all([
+		getMatchPage(region, puuid, 0, undefined, { count: CHAMPION_SAMPLE }),
+		getMatchPage(region, puuid, 0, undefined, { count: ANALYSIS_SAMPLE, type: 'ranked' }).catch(() => null),
+	]);
+	const byId = new Map([...recent.matches, ...(ranked?.matches ?? [])].map((m) => [m.id, m]));
+	const all = [...byId.values()].sort((a, b) => b.endedAt - a.endedAt);
+	const wanted = champion.toLowerCase();
+	return { matches: all.filter((m) => m.me.champion.toLowerCase() === wanted), sample: all.length };
+}
+
 const ANALYSIS_SAMPLE = 20;
 
 /**

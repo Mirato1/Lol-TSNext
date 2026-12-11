@@ -9,6 +9,7 @@ import { RememberVisit } from '@/components/home/recent-searches';
 import { LiveBadge } from '@/components/live-badge';
 import { ActivityCalendar } from '@/components/profile/activity-calendar';
 import { AnalysisPanel } from '@/components/profile/analysis-panel';
+import { ChampionPanel } from '@/components/profile/champion-panel';
 import { LivePanel } from '@/components/profile/live-panel';
 import { LpChart } from '@/components/profile/lp-chart';
 import { MasteryGrid } from '@/components/profile/mastery-grid';
@@ -22,6 +23,7 @@ import { TftFavorites } from '@/components/tft/tft-favorites';
 import { TftHistory } from '@/components/tft/tft-history';
 import { TrackButton } from '@/components/profile/track-button';
 import { analyze } from '@/lib/analysis';
+import { championReport } from '@/lib/champion';
 import { championIcon, championSplash, profileIcon } from '@/lib/assets';
 import { formatCompact } from '@/lib/format';
 import { botConfigured, getWatched } from '@/lib/bot';
@@ -34,13 +36,14 @@ import {
 	getActivity,
 	getAllMasteries,
 	getAnalysisMatches,
+	getChampionMatches,
 	getLiveDetail,
 	getMatchPage,
 	getOverview,
 	type PlayerOverview,
 } from '@/lib/riot/api';
 import { describeRiotError } from '@/lib/riot/client';
-import { getRuneTrees, getVersion } from '@/lib/riot/ddragon';
+import { getChampionMap, getItemMap, getRuneTrees, getVersion } from '@/lib/riot/ddragon';
 import { getTftAccount, getTftMatchPage, getTftRanks, tftConfigured } from '@/lib/tft/api';
 import type { MasteryInfo, MatchPage, RankInfo, RiotAccount } from '@/lib/riot/types';
 
@@ -56,7 +59,7 @@ type Game = 'lol' | 'tft';
 
 interface PageProps {
 	params: Promise<{ region: string; riotId: string }>;
-	searchParams: Promise<{ cola?: string; vista?: string; juego?: string }>;
+	searchParams: Promise<{ cola?: string; vista?: string; juego?: string; campeon?: string }>;
 }
 
 function resolveParams(region: string, riotId: string) {
@@ -76,7 +79,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 }
 
 export default async function SummonerPage({ params, searchParams }: PageProps) {
-	const [{ region, riotId }, { cola, vista, juego }] = await Promise.all([params, searchParams]);
+	const [{ region, riotId }, { cola, vista, juego, campeon }] = await Promise.all([params, searchParams]);
 	const target = resolveParams(region, riotId);
 	if (!target) notFound();
 	const view: View = vista && vista in VIEWS ? (vista as View) : 'partidas';
@@ -86,7 +89,7 @@ export default async function SummonerPage({ params, searchParams }: PageProps) 
 	return (
 		<main>
 			<Suspense fallback={<ProfileSkeleton />}>
-				<Profile region={target.region} gameName={target.gameName} tagLine={target.tagLine} filterId={cola} view={view} game={game} />
+				<Profile region={target.region} gameName={target.gameName} tagLine={target.tagLine} filterId={cola} view={view} game={game} champion={campeon} />
 			</Suspense>
 		</main>
 	);
@@ -99,9 +102,13 @@ interface ProfileProps {
 	filterId: string | undefined;
 	view: View;
 	game: Game;
+	/** Id de Data Dragon del campeon a detallar; reemplaza a la vista elegida. */
+	champion: string | undefined;
 }
 
-async function Profile({ region, gameName, tagLine, filterId, view, game }: ProfileProps) {
+async function Profile({ region, gameName, tagLine, filterId, view: requested, game, champion }: ProfileProps) {
+	// Con un campeon elegido no hay pestaña activa: su detalle ocupa el lugar de la vista.
+	const view = champion ? null : requested;
 	let account: RiotAccount;
 	let overview: PlayerOverview;
 	try {
@@ -248,15 +255,22 @@ async function Profile({ region, gameName, tagLine, filterId, view, game }: Prof
 									Ver todas
 								</Link>
 							</div>
-							<ul className='mt-3 grid gap-2.5'>
+							<ul className='mt-2 grid gap-0.5'>
 								{masteries.map((mastery) => (
-									<li key={mastery.champion} className='flex items-center gap-3'>
-										<GameIcon src={championIcon(version, mastery.champion)} alt='' className='size-9 rounded-md' />
-										<div className='min-w-0 flex-1'>
-											<p className='truncate text-sm leading-tight font-semibold'>{mastery.name}</p>
-											<p className='text-xs text-muted'>Nivel {mastery.level}</p>
-										</div>
-										<p className='text-sm font-bold tabular-nums'>{formatCompact(mastery.points)}</p>
+									<li key={mastery.champion}>
+										<Link
+											href={`${href}?campeon=${mastery.champion}`}
+											scroll={false}
+											aria-current={champion?.toLowerCase() === mastery.champion.toLowerCase() ? 'page' : undefined}
+											className='group -mx-2 flex items-center gap-3 rounded-md px-2 py-1 transition-colors hover:bg-fg/[0.06] aria-[current]:bg-fg/[0.08]'
+										>
+											<GameIcon src={championIcon(version, mastery.champion)} alt='' className='size-9 rounded-md' />
+											<div className='min-w-0 flex-1'>
+												<p className='truncate text-sm leading-tight font-semibold transition-colors group-hover:text-accent-hi'>{mastery.name}</p>
+												<p className='text-xs text-muted'>Nivel {mastery.level}</p>
+											</div>
+											<p className='text-sm font-bold tabular-nums'>{formatCompact(mastery.points)}</p>
+										</Link>
 									</li>
 								))}
 							</ul>
@@ -264,10 +278,12 @@ async function Profile({ region, gameName, tagLine, filterId, view, game }: Prof
 					)}
 					{view === 'partidas' && (
 						<>
-							<ChampionStats version={version} />
+							<ChampionStats version={version} href={href} />
 							<PlayedWith region={region} />
 						</>
 					)}
+					{/* En el detalle de un campeon: con quien jugo esas partidas. */}
+					{champion && <PlayedWith region={region} />}
 				</aside>
 				</div>
 
@@ -289,9 +305,14 @@ async function Profile({ region, gameName, tagLine, filterId, view, game }: Prof
 						))}
 					</nav>
 
+					{champion && (
+						<Suspense key={champion} fallback={<HistorySkeleton />}>
+							<Champion region={region} puuid={account.puuid} version={version} champion={champion} />
+						</Suspense>
+					)}
 					{view === 'maestria' && (
 						<Suspense fallback={<HistorySkeleton />}>
-							<Mastery region={region} puuid={account.puuid} version={version} />
+							<Mastery region={region} puuid={account.puuid} version={version} href={href} />
 						</Suspense>
 					)}
 					{view === 'analisis' && (
@@ -365,7 +386,7 @@ async function History({ region, puuid, version, queue, queues }: HistoryProps) 
 	);
 }
 
-async function Mastery({ region, puuid, version }: { region: RegionId; puuid: string; version: string }) {
+async function Mastery({ region, puuid, version, href }: { region: RegionId; puuid: string; version: string; href: string }) {
 	let masteries: MasteryInfo[];
 	try {
 		masteries = await getAllMasteries(region, puuid);
@@ -374,7 +395,54 @@ async function Mastery({ region, puuid, version }: { region: RegionId; puuid: st
 		return <StateMessage title={title} detail={detail} />;
 	}
 	if (masteries.length === 0) return <StateMessage title='Sin maestría' detail='Este jugador todavía no tiene puntos de maestría.' />;
-	return <MasteryGrid masteries={masteries} version={version} />;
+	return <MasteryGrid masteries={masteries} version={version} href={href} />;
+}
+
+/** Detalle de un campeon del jugador: su resumen y las partidas recientes en las que lo uso. */
+async function Champion({ region, puuid, version, champion: requested }: { region: RegionId; puuid: string; version: string; champion: string }) {
+	const champions = await getChampionMap(version);
+	const champion = [...champions.values()].find((entry) => entry.id.toLowerCase() === requested.toLowerCase());
+	if (!champion) return <StateMessage title='Campeón desconocido' detail='No existe un campeón con ese nombre. Elegí uno desde la maestría o el historial.' />;
+
+	try {
+		const [{ matches, sample }, masteries, items, runeTrees] = await Promise.all([
+			getChampionMatches(region, puuid, champion.id),
+			getAllMasteries(region, puuid).catch(() => [] as MasteryInfo[]),
+			getItemMap(version),
+			getRuneTrees(version),
+		]);
+		await attachLp(matches, puuid);
+		return (
+			<div className='grid gap-3'>
+				<ChampionPanel
+					champion={champion}
+					mastery={masteries.find((mastery) => mastery.champion === champion.id) ?? null}
+					report={championReport(matches, items)}
+					sample={sample}
+					version={version}
+					runeTrees={runeTrees}
+					now={Date.now()}
+				/>
+				{matches.length === 0 ? (
+					<StateMessage title='Sin partidas recientes' detail={`No usó a ${champion.name} en las ${sample} partidas recientes que revisamos.`} />
+				) : (
+					<MatchHistory
+						key={`${champion.id}:${matches[0]?.id}`}
+						region={region}
+						puuid={puuid}
+						version={version}
+						queue={undefined}
+						queues={[]}
+						initial={{ matches, nextStart: null }}
+						runeTrees={runeTrees}
+					/>
+				)}
+			</div>
+		);
+	} catch (error) {
+		const { title, detail } = describeRiotError(error);
+		return <StateMessage title={title} detail={detail} />;
+	}
 }
 
 async function Analysis({ region, puuid }: { region: RegionId; puuid: string }) {

@@ -30,7 +30,7 @@ export const useProfileMatches = () => useContext(ProfileContext);
 const percent = (wins: number, games: number) => Math.round((wins / Math.max(1, games)) * 100);
 
 /** Rendimiento por campeon en las partidas cargadas. */
-export function ChampionStats({ version }: { version: string }) {
+export function ChampionStats({ version, href }: { version: string; href: string }) {
 	const { matches } = useProfileMatches();
 	const played = matches.filter((m) => !m.remake);
 	if (played.length === 0) return null;
@@ -56,14 +56,21 @@ export function ChampionStats({ version }: { version: string }) {
 		<section className='panel p-4'>
 			<h2 className='kicker'>Campeones recientes</h2>
 			<p className='mt-0.5 text-xs text-muted'>En las {played.length} partidas cargadas</p>
-			<ul className='mt-3 grid gap-2.5'>
+			<ul className='mt-2 grid gap-0.5'>
 				{rows.map(([champion, s]) => {
 					const rate = percent(s.wins, s.games);
 					return (
-						<li key={champion} className='flex items-center gap-3'>
+						<li key={champion}>
+							{/* Cada fila lleva al detalle de ese campeon. */}
+							<Link
+								href={`${href}?campeon=${champion}`}
+								scroll={false}
+								prefetch={false}
+								className='group -mx-2 flex items-center gap-3 rounded-md px-2 py-1 transition-colors hover:bg-fg/[0.06]'
+							>
 							<GameIcon src={championIcon(version, champion)} alt='' className='size-9 rounded-md' />
 							<div className='min-w-0 flex-1'>
-								<p className='truncate text-sm leading-tight font-semibold'>{champion}</p>
+								<p className='truncate text-sm leading-tight font-semibold transition-colors group-hover:text-accent-hi'>{champion}</p>
 								<p className='text-xs text-muted tabular-nums'>
 									{kdaRatio(s.k, s.d, s.a)} KDA · {csPerMinute(s.cs, s.seconds)} CS/m
 									{s.lp !== null && s.lp !== 0 && (
@@ -80,6 +87,7 @@ export function ChampionStats({ version }: { version: string }) {
 									{s.games} {s.games === 1 ? 'partida' : 'partidas'}
 								</p>
 							</div>
+							</Link>
 						</li>
 					);
 				})}

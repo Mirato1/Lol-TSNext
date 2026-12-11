@@ -1,6 +1,7 @@
 'use client';
 
 import { MagnifyingGlassIcon } from '@phosphor-icons/react';
+import Link from 'next/link';
 import { useMemo, useState } from 'react';
 import { championIcon } from '@/lib/assets';
 import { formatCompact, formatNumber, timeAgo } from '@/lib/format';
@@ -24,7 +25,7 @@ const comparators: Record<SortId, (a: MasteryInfo, b: MasteryInfo) => number> = 
 };
 
 /** Maestria de todos los campeones del jugador, con buscador y orden. */
-export function MasteryGrid({ masteries, version }: { masteries: MasteryInfo[]; version: string }) {
+export function MasteryGrid({ masteries, version, href }: { masteries: MasteryInfo[]; version: string; href: string }) {
 	const [query, setQuery] = useState('');
 	const [sort, setSort] = useState<SortId>('points');
 
@@ -82,7 +83,14 @@ export function MasteryGrid({ masteries, version }: { masteries: MasteryInfo[]; 
 			) : (
 				<ul className='grid grid-cols-[repeat(auto-fill,minmax(210px,1fr))] gap-2'>
 					{visible.map((mastery) => (
-						<li key={mastery.champion} className='panel relative flex items-center gap-3 overflow-hidden p-2.5'>
+						<li key={mastery.champion}>
+							{/* Cada tarjeta lleva al detalle de ese campeon en el perfil. */}
+							<Link
+								href={`${href}?campeon=${mastery.champion}`}
+								scroll={false}
+								prefetch={false}
+								className='panel relative flex items-center gap-3 overflow-hidden p-2.5 transition-colors hover:border-accent/60'
+							>
 							{/* Barra de fondo: puntos en relacion al campeon mas jugado. */}
 							<span
 								aria-hidden
@@ -104,6 +112,7 @@ export function MasteryGrid({ masteries, version }: { masteries: MasteryInfo[]; 
 							<p className='relative text-sm font-bold tabular-nums' title={`${formatNumber(mastery.points)} puntos`}>
 								{formatCompact(mastery.points)}
 							</p>
+							</Link>
 						</li>
 					))}
 				</ul>
