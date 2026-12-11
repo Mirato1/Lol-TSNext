@@ -11,6 +11,7 @@ import { ActivityCalendar } from '@/components/profile/activity-calendar';
 import { AnalysisPanel } from '@/components/profile/analysis-panel';
 import { ChampionPanel } from '@/components/profile/champion-panel';
 import { DuosPanel } from '@/components/profile/duos-panel';
+import { FavoriteButton } from '@/components/profile/favorite-button';
 import { LivePanel } from '@/components/profile/live-panel';
 import { LpChart } from '@/components/profile/lp-chart';
 import { MasteryGrid } from '@/components/profile/mastery-grid';
@@ -209,6 +210,7 @@ async function Profile({ region, gameName, tagLine, filterId, view: requested, g
 									<Track region={region} gameName={account.gameName} tagLine={account.tagLine} puuid={account.puuid} />
 								</Suspense>
 							)}
+							<FavoriteButton region={region} gameName={account.gameName} tagLine={account.tagLine} />
 							<Link
 								href={compareHref({ region, gameName: account.gameName, tagLine: account.tagLine })}
 								className='flex h-8 items-center gap-1.5 rounded-full border border-line-strong bg-bg/70 px-3.5 text-xs font-bold tracking-wide text-fg/75 backdrop-blur-md transition-colors hover:bg-fg/10 hover:text-fg'

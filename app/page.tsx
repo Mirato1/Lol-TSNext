@@ -7,7 +7,8 @@ import { ResultsMarquee, type MarqueeEntry } from '@/components/home/results-mar
 import { WatchedTable } from '@/components/home/watched-table';
 import { SearchForm } from '@/components/search-form';
 import Link from 'next/link';
-import { MY_ACCOUNTS, type TrackedAccount } from '@/lib/accounts';
+import { FavoriteCards } from '@/components/home/favorite-cards';
+import { MY_ACCOUNTS, recentResults, type TrackedAccount } from '@/lib/accounts';
 import { championSplash } from '@/lib/assets';
 import { getWatched } from '@/lib/bot';
 import { ArrowUpRightIcon, DiscordLogoIcon } from '@phosphor-icons/react/dist/ssr';
@@ -90,11 +91,13 @@ export default async function Home() {
 								key={`${account.region}:${account.gameName}`}
 								account={account}
 								overview={accounts[i]?.overview ?? null}
-								matches={accounts[i]?.matches ?? []}
+								recent={recentResults(accounts[i]?.matches ?? [])}
 								version={version}
 								index={i}
 							/>
 						))}
+						{/* Favoritos guardados en este navegador: se cargan despues, del lado del cliente. */}
+						<FavoriteCards version={version} offset={MY_ACCOUNTS.length} />
 					</div>
 				</div>
 

@@ -1,30 +1,31 @@
 import { ArrowUpRightIcon } from '@phosphor-icons/react/dist/ssr';
 import Link from 'next/link';
-import type { TrackedAccount } from '@/lib/accounts';
+import type { RecentResult, TrackedAccount } from '@/lib/accounts';
 import { profileIcon, tierCrest } from '@/lib/assets';
 import { tierLabel, winRate } from '@/lib/format';
 import { REGIONS, profileHref } from '@/lib/regions';
 import type { PlayerOverview } from '@/lib/riot/api';
-import type { MatchSummary } from '@/lib/riot/types';
 import { GameIcon } from '../game-icon';
 import { LiveBadge } from '../live-badge';
 
 interface AccountCardProps {
 	account: TrackedAccount;
 	overview: PlayerOverview | null;
-	matches: MatchSummary[];
+	/** Ultimas partidas, la mas nueva primero. */
+	recent: RecentResult[];
 	version: string;
 	index: number;
+	/** Es un favorito del visitante: en lugar de la flecha deja el hueco para el boton de la estrella. */
+	favorite?: boolean;
 }
 
-/** Tarjeta de una cuenta propia en el home: rango en vivo, racha reciente y acceso al perfil. */
-export function AccountCard({ account, overview, matches, version, index }: AccountCardProps) {
+/** Tarjeta de una cuenta en el home (propia o favorita): rango en vivo, racha reciente y acceso al perfil. */
+export function AccountCard({ account, overview, recent, version, index, favorite = false }: AccountCardProps) {
 	// Muestra Solo/Duo; si no esta clasificado ahi, cae a Flex.
 	const ranks = overview?.ranks;
 	const rank = ranks?.solo ?? ranks?.flex ?? null;
 	const queue = ranks?.solo ? 'Solo/Duo' : 'Flex';
-	const recent = matches.filter((m) => !m.remake).slice(0, 10);
-	const recentWins = recent.filter((m) => m.me.win).length;
+	const recentWins = recent.filter((result) => result.win).length;
 
 	return (
 		<Link
@@ -49,11 +50,15 @@ export function AccountCard({ account, overview, matches, version, index }: Acco
 						{overview && <span> · Nivel {overview.summoner.summonerLevel}</span>}
 					</p>
 				</div>
-				<ArrowUpRightIcon
-					size={18}
-					weight='bold'
-					className='shrink-0 text-muted transition-[color,translate] duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-accent-hi'
-				/>
+				{favorite ? (
+					<span aria-hidden className='size-7 shrink-0' />
+				) : (
+					<ArrowUpRightIcon
+						size={18}
+						weight='bold'
+						className='shrink-0 text-muted transition-[color,translate] duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-accent-hi'
+					/>
+				)}
 			</div>
 
 			{overview?.live && (
@@ -89,7 +94,7 @@ export function AccountCard({ account, overview, matches, version, index }: Acco
 				{recent.length > 0 && (
 					<ol aria-label='Últimas partidas' className='flex shrink-0 gap-[3px]'>
 						{recent.map((m) => (
-							<li key={m.id} title={m.me.win ? 'Victoria' : 'Derrota'} className={`h-6 w-1.5 rounded-full ${m.me.win ? 'bg-win' : 'bg-loss/70'}`} />
+							<li key={m.id} title={m.win ? 'Victoria' : 'Derrota'} className={`h-6 w-1.5 rounded-full ${m.win ? 'bg-win' : 'bg-loss/70'}`} />
 						))}
 					</ol>
 				)}
