@@ -15,12 +15,13 @@ export function SiteHeader() {
 
 	return (
 		<header className='fixed inset-x-0 top-0 z-40 h-14 border-b border-line bg-bg/75 backdrop-blur-xl'>
-			<div className='mx-auto flex h-full max-w-[1400px] items-stretch gap-4 px-4 sm:gap-8 sm:px-6'>
-				<Link href='/' aria-label='MiraTOP, inicio' className='display flex items-center text-2xl font-black'>
+			<div className='mx-auto flex h-full max-w-[1400px] items-stretch gap-2.5 px-4 sm:gap-8 sm:px-6'>
+				<Link href='/' aria-label='MiraTOP, inicio' className='display flex shrink-0 items-center text-xl font-black sm:text-2xl'>
 					Mira<span className='text-accent-hi'>Top</span>
 				</Link>
 
-				<nav aria-label='Mis cuentas' className='flex items-center gap-1'>
+				{/* Si no entra todo (telefonos angostos) esta parte se desliza en vez de desbordar la pagina. */}
+				<nav aria-label='Mis cuentas' className='flex min-w-0 items-center gap-0.5 overflow-x-auto [scrollbar-width:none] sm:gap-1 [&::-webkit-scrollbar]:hidden'>
 					{MY_ACCOUNTS.map((account) => {
 						const href = profileHref(account.region, account.gameName, account.tagLine);
 						const active = pathname === decodeURIComponent(href).toLowerCase();
@@ -29,7 +30,7 @@ export function SiteHeader() {
 								key={href}
 								href={href}
 								aria-current={active ? 'page' : undefined}
-								className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-semibold transition-colors ${
+								className={`flex shrink-0 items-center gap-1.5 rounded-full px-2 py-1.5 text-sm font-semibold transition-colors sm:px-3 ${
 									active ? 'bg-fg/10 text-fg' : 'text-muted hover:bg-fg/5 hover:text-fg'
 								}`}
 							>
@@ -42,13 +43,12 @@ export function SiteHeader() {
 					})}
 				</nav>
 
-				<div className='ml-auto flex items-center gap-2'>
-					{/* En pantallas muy chicas no entra: al ranking se llega desde el home. */}
+				<div className='ml-auto flex shrink-0 items-center gap-0.5 sm:gap-2'>
 					<Link
 						href='/ranking'
 						aria-label='Ranking de seguidos'
 						aria-current={pathname === '/ranking' ? 'page' : undefined}
-						className={`hidden h-9 items-center gap-1.5 rounded-full px-2.5 text-sm font-semibold transition-colors sm:flex sm:px-3 ${
+						className={`flex h-9 items-center gap-1.5 rounded-full px-2 text-sm font-semibold transition-colors sm:px-3 ${
 							pathname === '/ranking' ? 'bg-fg/10 text-fg' : 'text-muted hover:bg-fg/5 hover:text-fg'
 						}`}
 					>
@@ -59,7 +59,7 @@ export function SiteHeader() {
 						href='/comparar'
 						aria-label='Comparar jugadores'
 						aria-current={pathname === '/comparar' ? 'page' : undefined}
-						className={`flex h-9 items-center gap-1.5 rounded-full px-2.5 text-sm font-semibold transition-colors sm:px-3 ${
+						className={`flex h-9 items-center gap-1.5 rounded-full px-2 text-sm font-semibold transition-colors sm:px-3 ${
 							pathname === '/comparar' ? 'bg-fg/10 text-fg' : 'text-muted hover:bg-fg/5 hover:text-fg'
 						}`}
 					>
@@ -74,7 +74,7 @@ export function SiteHeader() {
 							<Link
 								href='/#buscar'
 								aria-label='Buscar jugador'
-								className='grid size-9 place-items-center rounded-md text-muted transition-colors hover:bg-panel-2 hover:text-fg md:hidden'
+								className='grid h-9 w-8 place-items-center rounded-md text-muted transition-colors hover:bg-panel-2 hover:text-fg sm:w-9 md:hidden'
 							>
 								<MagnifyingGlassIcon size={18} weight='bold' />
 							</Link>
