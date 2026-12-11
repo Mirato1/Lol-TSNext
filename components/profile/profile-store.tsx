@@ -35,9 +35,9 @@ export function ChampionStats({ version }: { version: string }) {
 	const played = matches.filter((m) => !m.remake);
 	if (played.length === 0) return null;
 
-	const byChampion = new Map<string, { games: number; wins: number; k: number; d: number; a: number; cs: number; seconds: number }>();
+	const byChampion = new Map<string, { games: number; wins: number; k: number; d: number; a: number; cs: number; seconds: number; lp: number | null }>();
 	for (const m of played) {
-		const s = byChampion.get(m.me.champion) ?? { games: 0, wins: 0, k: 0, d: 0, a: 0, cs: 0, seconds: 0 };
+		const s = byChampion.get(m.me.champion) ?? { games: 0, wins: 0, k: 0, d: 0, a: 0, cs: 0, seconds: 0, lp: null };
 		byChampion.set(m.me.champion, {
 			games: s.games + 1,
 			wins: s.wins + Number(m.me.win),
@@ -46,6 +46,8 @@ export function ChampionStats({ version }: { version: string }) {
 			a: s.a + m.me.assists,
 			cs: s.cs + m.me.cs,
 			seconds: s.seconds + m.duration,
+			// LP sumado de las partidas donde el historial del bot permitio saberlo.
+			lp: m.lp === undefined ? s.lp : (s.lp ?? 0) + m.lp,
 		});
 	}
 	const rows = [...byChampion.entries()].sort((a, b) => b[1].games - a[1].games).slice(0, 7);
@@ -64,6 +66,12 @@ export function ChampionStats({ version }: { version: string }) {
 								<p className='truncate text-sm leading-tight font-semibold'>{champion}</p>
 								<p className='text-xs text-muted tabular-nums'>
 									{kdaRatio(s.k, s.d, s.a)} KDA · {csPerMinute(s.cs, s.seconds)} CS/m
+									{s.lp !== null && s.lp !== 0 && (
+										<span className={`ml-1.5 font-bold ${s.lp > 0 ? 'text-win' : 'text-loss'}`}>
+											{s.lp > 0 ? '+' : ''}
+											{s.lp} LP
+										</span>
+									)}
 								</p>
 							</div>
 							<div className='text-right'>
