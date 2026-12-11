@@ -46,14 +46,14 @@ function Radar({ aspects }: { aspects: Aspect[] }) {
 			/>
 			{aspects.map((aspect, i) => {
 				const [x, y] = point(i, total, Math.max(6, aspect.score));
-				const [lx, ly] = point(i, total, 128);
+				const [lx, ly] = point(i, total, 132);
 				return (
 					<g key={aspect.id}>
 						<circle cx={x} cy={y} r={3.5} className='fill-ember' />
-						<text x={lx} y={ly} textAnchor='middle' dominantBaseline='middle' className='fill-fg text-[11px] font-semibold'>
+						<text x={lx} y={ly} textAnchor='middle' dominantBaseline='middle' className='fill-fg text-[13px] font-semibold'>
 							{aspect.label}
 						</text>
-						<text x={lx} y={ly + 13} textAnchor='middle' dominantBaseline='middle' className='fill-muted text-[10px] tabular-nums'>
+						<text x={lx} y={ly + 15} textAnchor='middle' dominantBaseline='middle' className='fill-muted text-[12px] tabular-nums'>
 							{aspect.score}
 						</text>
 					</g>

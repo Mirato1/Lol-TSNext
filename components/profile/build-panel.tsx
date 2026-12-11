@@ -48,7 +48,7 @@ export function BuildPanel({ match, region, runeTrees, version }: BuildPanelProp
 	}, [builds, match.id, player.champion, player.puuid, region]);
 
 	return (
-		<div className='grid gap-6 p-4'>
+		<div className='grid grid-cols-1 gap-6 p-4'>
 			<div role='tablist' aria-label='Jugador' className='flex flex-wrap items-center gap-x-5 gap-y-2'>
 				{teams.map((teamId) => (
 					<div key={teamId} className='flex gap-1.5'>
@@ -65,12 +65,12 @@ export function BuildPanel({ match, region, runeTrees, version }: BuildPanelProp
 				</p>
 			</div>
 
-			<div className='grid gap-x-10 gap-y-6 xl:grid-cols-[auto_minmax(0,1fr)] xl:gap-x-8'>
+			<div className='grid grid-cols-1 gap-x-10 gap-y-6 xl:grid-cols-[auto_minmax(0,1fr)] xl:gap-x-8'>
 				<Section title='Runas'>
 					<Runes player={player} runeTrees={runeTrees} />
 				</Section>
 
-				<div className='grid content-start gap-6'>
+				<div className='grid min-w-0 grid-cols-1 content-start gap-6'>
 					<Section title='Objetos'>
 						{state.status === 'loading' && <div className='skeleton h-12 w-full max-w-lg' />}
 						{state.status === 'error' && <p className='text-sm text-muted'>{state.message}</p>}
@@ -89,7 +89,7 @@ export function BuildPanel({ match, region, runeTrees, version }: BuildPanelProp
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
 	return (
-		<section>
+		<section className='min-w-0'>
 			<h3 className='kicker mb-3'>{title}</h3>
 			{children}
 		</section>
@@ -141,11 +141,11 @@ function Runes({ player, runeTrees }: { player: PlayerLine; runeTrees: RuneTree[
 	if (!page || !primary || !secondary) return <p className='text-sm text-muted'>Sin runas registradas en esta partida.</p>;
 
 	return (
-		<div className='flex flex-wrap gap-x-6 gap-y-6'>
+		<div className='flex flex-wrap gap-x-4 gap-y-6 sm:gap-x-6'>
 			<TreeColumn tree={primary} slots={primary.slots} picked={page.primary} keystoneRow />
 			<div className='grid content-start gap-6'>
 				<TreeColumn tree={secondary} slots={secondary.slots.slice(1)} picked={page.sub} />
-				<div className='grid w-[11.5rem] gap-3 px-4'>
+				<div className='grid w-[9.25rem] gap-3 px-3 sm:w-[11.5rem] sm:px-4'>
 					{SHARD_ROWS.map((row, i) => (
 						<div key={i} className='flex justify-around'>
 							{row.map((id) => {
@@ -187,7 +187,7 @@ function TreeColumn({
 	keystoneRow?: boolean;
 }) {
 	return (
-		<div className='w-[11.5rem]'>
+		<div className='w-[9.25rem] sm:w-[11.5rem]'>
 			<p className='mb-4 flex items-center gap-2 text-sm font-bold'>
 				<GameIcon src={runeIcon(tree.icon)} alt='' className='size-5 bg-transparent' />
 				{tree.name}
@@ -209,7 +209,7 @@ function TreeColumn({
 											<GameIcon
 												src={runeIcon(rune.icon)}
 												alt={active ? rune.name : ''}
-												className={`rounded-full bg-black/40 ${big ? 'size-11' : 'size-10'}`}
+												className={`rounded-full bg-black/40 ${big ? 'size-9 sm:size-11' : 'size-8 sm:size-10'}`}
 											/>
 										</span>
 									</Tooltip>

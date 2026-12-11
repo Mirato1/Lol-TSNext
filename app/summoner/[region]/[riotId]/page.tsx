@@ -163,9 +163,16 @@ async function Profile({ region, gameName, tagLine, filterId, view }: ProfilePro
 			</header>
 
 			<div className='mx-auto grid max-w-[1400px] grid-cols-1 gap-5 px-4 pb-6 sm:px-6 xl:grid-cols-[320px_minmax(0,1fr)]'>
-				<aside className='grid content-start gap-3 sm:grid-cols-2 xl:grid-cols-1'>
+				{/*
+				  En escritorio esto es la columna izquierda. En pantallas chicas el contenedor se "disuelve" (contents)
+				  y sus dos bloques se ordenan alrededor del historial: rangos arriba, el resto abajo.
+				*/}
+				<div className='contents xl:col-start-1 xl:row-start-1 xl:grid xl:content-start xl:gap-3'>
+				<div className='order-1 grid content-start gap-3 sm:grid-cols-2 xl:grid-cols-1'>
 					<RankCard title='Solo/Duo' rank={ranks?.solo ?? null} unavailable={ranks === null} />
 					<RankCard title='Flex' rank={ranks?.flex ?? null} unavailable={ranks === null} />
+				</div>
+				<aside className='order-3 grid content-start gap-3 sm:grid-cols-2 xl:grid-cols-1'>
 					<Suspense fallback={null}>
 						<LpTrend puuid={account.puuid} />
 					</Suspense>
@@ -198,8 +205,9 @@ async function Profile({ region, gameName, tagLine, filterId, view }: ProfilePro
 						</>
 					)}
 				</aside>
+				</div>
 
-				<section className='min-w-0'>
+				<section className='order-2 min-w-0 xl:col-start-2 xl:row-start-1'>
 					<nav aria-label='Sección del perfil' className='mb-3 flex w-fit max-w-full gap-1 overflow-x-auto rounded-full border border-line bg-panel-solid/80 p-1 backdrop-blur-md [scrollbar-width:none] [&::-webkit-scrollbar]:hidden'>
 						{tabs.map((id) => (
 							<Link
