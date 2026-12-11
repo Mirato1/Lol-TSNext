@@ -147,9 +147,9 @@ function TeamBlock({ team, players, match, region, version }: TeamBlockProps) {
 									className={`ml-auto shrink-0 rounded-sm px-1 text-[10px] leading-4 font-bold ${
 										player.place === 1 ? 'bg-ember text-bg' : 'text-muted'
 									}`}
-									title='Puesto según el puntaje de la partida'
+									title='Puesto y nota de la partida (50 es el promedio de los diez jugadores)'
 								>
-									{player.place === 1 ? 'MVP' : `${player.place}º`}
+									{player.place === 1 ? 'MVP' : `${player.place}º`} <span className='font-semibold opacity-75 tabular-nums'>{player.score}</span>
 								</span>
 							</div>
 

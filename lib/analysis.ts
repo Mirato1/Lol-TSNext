@@ -164,7 +164,7 @@ export function analyze(matches: MatchSummary[]): Analysis {
 			id: 'consistency',
 			label: 'Consistencia',
 			score: Math.round(Math.max(0, Math.min(100, 100 - (deviation / 3.6) * 100))),
-			detail: `Puesto promedio ${average.toFixed(1)} de 10`,
+			detail: `Puesto promedio ${average.toFixed(1)} de 10, nota media ${Math.round(mean(played.map((m) => m.me.score)))}`,
 			tip: 'Tu rendimiento cambia mucho de una partida a otra. Reducir el pool de campeones suele dar resultados más parejos.',
 			praise: 'Rendís parecido partida tras partida, sin altibajos grandes.',
 		});

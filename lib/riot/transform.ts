@@ -50,6 +50,7 @@ function toPlayerLine(p: RiotParticipant, teamKills: number, { spells, runes }: 
 					}
 				: null,
 		place: 0,
+		score: 50,
 	};
 }
 
@@ -73,6 +74,15 @@ export function summarizeMatch(match: RiotMatch, puuid: string, lookups: Lookups
 	const score = (p: PlayerLine) =>
 		p.kills * 3 + p.assists * 1.5 - p.deaths * 2.5 + p.damage / 1500 + p.vision * 0.15 + p.cs * 0.03 + p.kp * 10;
 	[...players].sort((a, b) => score(b) - score(a)).forEach((p, i) => (p.place = i + 1));
+
+	// Nota: el puntaje crudo no tiene escala, asi que se expresa en desvios respecto del promedio
+	// del lobby. 50 es el jugador promedio de la partida y cada desvio estandar suma o resta 16.
+	const raw = players.map(score);
+	const average = raw.reduce((a, b) => a + b, 0) / Math.max(1, raw.length);
+	const deviation = Math.sqrt(raw.reduce((sum, value) => sum + (value - average) ** 2, 0) / Math.max(1, raw.length)) || 1;
+	players.forEach((p, i) => {
+		p.score = Math.round(Math.min(99, Math.max(1, 50 + (((raw[i] ?? average) - average) / deviation) * 16)));
+	});
 	const me = players.find((p) => p.puuid === puuid);
 	if (!me) return null;
 

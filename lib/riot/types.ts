@@ -124,6 +124,8 @@ export interface PlayerLine {
 	runes: RunePage | null;
 	/** Puesto entre los diez jugadores segun el puntaje de la partida (1 es el mejor). */
 	place: number;
+	/** Nota de 1 a 99 relativa al lobby: 50 es el promedio de los diez jugadores de esa partida. */
+	score: number;
 }
 
 export interface RunePage {

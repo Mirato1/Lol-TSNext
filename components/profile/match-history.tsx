@@ -524,12 +524,14 @@ function MatchCard({ match, region, version, runeTrees, index }: MatchCardProps)
 						<ul className='flex flex-wrap gap-1 text-[11px] leading-5 font-bold whitespace-nowrap lg:flex-nowrap lg:overflow-hidden'>
 							{!match.remake && (
 								<li
-									title='Puesto según el puntaje de la partida'
+									title='Puesto y nota de la partida. La nota va de 1 a 99 y 50 es el promedio de los diez jugadores.'
 									className={`rounded px-1.5 ${
 										standing === 'MVP' ? 'bg-ember text-bg' : standing === 'ACE' ? 'bg-accent text-white' : 'bg-fg/10 text-fg/80'
 									}`}
 								>
 									{standing}
+
+									<span className='ml-1 font-semibold opacity-75 tabular-nums'>{me.score}</span>
 								</li>
 							)}
 							{rivalDiff !== null && Math.abs(rivalDiff) >= 500 && (
