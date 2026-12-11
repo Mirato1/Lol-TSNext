@@ -1,6 +1,6 @@
 'use client';
 
-import { MagnifyingGlassIcon, ScalesIcon } from '@phosphor-icons/react';
+import { MagnifyingGlassIcon, ScalesIcon, TrophyIcon } from '@phosphor-icons/react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { MY_ACCOUNTS } from '@/lib/accounts';
@@ -43,6 +43,18 @@ export function SiteHeader() {
 				</nav>
 
 				<div className='ml-auto flex items-center gap-2'>
+					{/* En pantallas muy chicas no entra: al ranking se llega desde el home. */}
+					<Link
+						href='/ranking'
+						aria-label='Ranking de seguidos'
+						aria-current={pathname === '/ranking' ? 'page' : undefined}
+						className={`hidden h-9 items-center gap-1.5 rounded-full px-2.5 text-sm font-semibold transition-colors sm:flex sm:px-3 ${
+							pathname === '/ranking' ? 'bg-fg/10 text-fg' : 'text-muted hover:bg-fg/5 hover:text-fg'
+						}`}
+					>
+						<TrophyIcon size={18} weight='bold' />
+						<span className='hidden lg:inline'>Ranking</span>
+					</Link>
 					<Link
 						href='/comparar'
 						aria-label='Comparar jugadores'

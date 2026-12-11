@@ -1,16 +1,12 @@
 import Link from 'next/link';
 import { tierCrest } from '@/lib/assets';
 import type { WatchedPlayer, WatchedRank } from '@/lib/bot';
+import { rankValue } from '@/lib/compare';
 import { tierLabel } from '@/lib/format';
 import { REGIONS, profileHref } from '@/lib/regions';
 import { GameIcon } from '../game-icon';
 
-const TIERS = ['IRON', 'BRONZE', 'SILVER', 'GOLD', 'PLATINUM', 'EMERALD', 'DIAMOND', 'MASTER', 'GRANDMASTER', 'CHALLENGER'];
-const DIVISIONS = ['IV', 'III', 'II', 'I'];
-
-/** Valor comparable de un rango: tier, despues division, despues LP. */
-const strength = (rank: WatchedRank | null) =>
-	rank ? TIERS.indexOf(rank.tier) * 10_000 + Math.max(0, DIVISIONS.indexOf(rank.division)) * 1_000 + rank.lp : -1;
+const strength = rankValue;
 
 function RankCell({ rank }: { rank: WatchedRank | null }) {
 	if (!rank) return <span className='text-sm text-muted'>Sin clasificar</span>;

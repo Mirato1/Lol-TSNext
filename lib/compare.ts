@@ -69,7 +69,7 @@ const TIERS = ['IRON', 'BRONZE', 'SILVER', 'GOLD', 'PLATINUM', 'EMERALD', 'DIAMO
 const DIVISIONS = ['IV', 'III', 'II', 'I'];
 
 /** Rango como un solo numero para poder ordenarlo. Sin rango vale -1. */
-export function rankValue(rank: RankInfo | null): number {
+export function rankValue(rank: Pick<RankInfo, 'tier' | 'division' | 'lp'> | null): number {
 	if (!rank) return -1;
 	const tier = TIERS.indexOf(rank.tier);
 	if (tier < 0) return -1;

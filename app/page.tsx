@@ -6,6 +6,7 @@ import { RecentSearches } from '@/components/home/recent-searches';
 import { ResultsMarquee, type MarqueeEntry } from '@/components/home/results-marquee';
 import { WatchedTable } from '@/components/home/watched-table';
 import { SearchForm } from '@/components/search-form';
+import Link from 'next/link';
 import { MY_ACCOUNTS, type TrackedAccount } from '@/lib/accounts';
 import { championSplash } from '@/lib/assets';
 import { getWatched } from '@/lib/bot';
@@ -137,6 +138,10 @@ export default async function Home() {
 						</span>
 					</a>
 					<WatchedTable players={watched} />
+					<Link href='/ranking' className='mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-accent-hi hover:underline'>
+						Ver el ranking completo, con récord y evolución del mes
+						<ArrowUpRightIcon size={14} weight='bold' />
+					</Link>
 				</section>
 			)}
 		</main>
