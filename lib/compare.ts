@@ -106,3 +106,11 @@ export function sharedGames(matches: MatchSummary[], otherPuuid: string): Shared
 	}
 	return shared;
 }
+
+/** Escalon del rango sin contar los LP (tier y division), para detectar ascensos y descensos. */
+export function divisionStep(rank: Pick<RankInfo, 'tier' | 'division'>): number {
+	const tier = TIERS.indexOf(rank.tier);
+	// De Maestro para arriba cada tier es un solo escalon.
+	if (tier >= TIERS.indexOf('MASTER')) return tier * 4;
+	return tier * 4 + Math.max(0, DIVISIONS.indexOf(rank.division));
+}

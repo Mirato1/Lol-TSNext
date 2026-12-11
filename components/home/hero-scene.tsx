@@ -31,6 +31,7 @@ uniform float uShift;
 uniform float uLift;
 uniform float uSideEnd;
 uniform float uFloor;
+uniform float uPlain;
 varying vec2 vUv;
 
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -53,7 +54,8 @@ void main() {
 	vec2 scale = aspect > uImgAspect ? vec2(1.0, uImgAspect / aspect) : vec2(aspect / uImgAspect, 1.0);
 	vec2 uv = (vUv - 0.5) * scale / uZoom + 0.5;
 	// En pantallas anchas el personaje se corre a la derecha; el titular va a la izquierda.
-	uv.x -= mix(-0.1, uShift, wide);
+	// En modo "plain" (tarjetas) no hay titular al costado: el arte queda centrado.
+	uv.x -= mix(mix(-0.1, uShift, wide), uShift, uPlain);
 	uv.y += uLift;
 
 	float lum = dot(texture2D(uTex, uv).rgb, vec3(0.299, 0.587, 0.114));
@@ -74,8 +76,8 @@ void main() {
 	col += vec3(1.0, 0.32, 0.12) * hot * (0.16 + 0.14 * sin(uTime * 1.7 + uv.y * 18.0 + uv.x * 6.0));
 
 	// Fundido hacia el fondo donde va el texto, y hacia abajo.
-	float side = mix(1.0, smoothstep(0.04, uSideEnd, vUv.x), wide);
-	float top = mix(smoothstep(1.0, 0.42, vUv.y) * 0.75 + 0.1, 1.0, wide);
+	float side = mix(1.0, smoothstep(0.04, uSideEnd, vUv.x), wide * (1.0 - uPlain));
+	float top = mix(smoothstep(1.0, 0.42, vUv.y) * 0.75 + 0.1, 1.0, max(wide, uPlain));
 	float floorFade = mix(1.0, smoothstep(0.0, 0.28, vUv.y), uFloor);
 	col = mix(uBg, col, side * top * floorFade);
 
@@ -125,11 +127,15 @@ void main() {
 	gl_FragColor = vec4(color, glow * flicker * sin(vLife * 3.14159) * uReveal);
 }`;
 
-/* hero: pantalla completa del home. banner: franja ancha y baja del perfil, encuadrada en la cara del campeon. */
+/*
+ * hero: pantalla completa del home. banner: franja ancha y baja del perfil, encuadrada en la cara del campeon.
+ * card: arte de una tarjeta (podio del ranking), sin fundidos propios: los pone la tarjeta con una mascara CSS.
+ */
 const VARIANTS = {
-	hero: { embers: 380, reveal: 2.6, zoom: 1.1, shift: 0.09, lift: 0.02, sideEnd: 0.66, floor: 1 },
+	hero: { embers: 380, reveal: 2.6, zoom: 1.1, shift: 0.09, lift: 0.02, sideEnd: 0.66, floor: 1, plain: 0 },
 	// El banner no funde hacia abajo en el shader: lo hace una mascara CSS, para mezclarse con el fondo de la pagina.
-	banner: { embers: 160, reveal: 1.6, zoom: 1.04, shift: 0.04, lift: 0.09, sideEnd: 0.5, floor: 0 },
+	banner: { embers: 160, reveal: 1.6, zoom: 1.04, shift: 0.04, lift: 0.09, sideEnd: 0.5, floor: 0, plain: 0 },
+	card: { embers: 70, reveal: 1.8, zoom: 1.14, shift: 0, lift: 0.03, sideEnd: 0.5, floor: 0, plain: 1 },
 } as const;
 
 export function HeroScene({ src, variant = 'hero' }: { src: string; variant?: keyof typeof VARIANTS }) {
@@ -180,6 +186,7 @@ export function HeroScene({ src, variant = 'hero' }: { src: string; variant?: ke
 					uLift: { value: settings.lift },
 					uSideEnd: { value: settings.sideEnd },
 					uFloor: { value: settings.floor },
+					uPlain: { value: settings.plain },
 				},
 			});
 			const quadGeometry = new THREE.PlaneGeometry(2, 2);
