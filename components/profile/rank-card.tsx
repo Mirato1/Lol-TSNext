@@ -9,9 +9,11 @@ interface RankCardProps {
 	rank: RankInfo | null;
 	/** La consulta de rango fallo: no sabemos si esta clasificado. */
 	unavailable: boolean;
+	/** Contenido extra debajo del rango, por ejemplo el grafico de LP de esa cola. */
+	children?: React.ReactNode;
 }
 
-export function RankCard({ title, rank, unavailable }: RankCardProps) {
+export function RankCard({ title, rank, unavailable, children }: RankCardProps) {
 	const games = rank ? rank.wins + rank.losses : 0;
 
 	return (
@@ -48,6 +50,7 @@ export function RankCard({ title, rank, unavailable }: RankCardProps) {
 					</div>
 				</>
 			)}
+			{children}
 		</section>
 	);
 }

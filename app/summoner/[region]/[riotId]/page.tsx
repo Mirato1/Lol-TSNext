@@ -10,7 +10,7 @@ import { LiveBadge } from '@/components/live-badge';
 import { ActivityCalendar } from '@/components/profile/activity-calendar';
 import { AnalysisPanel } from '@/components/profile/analysis-panel';
 import { LivePanel } from '@/components/profile/live-panel';
-import { LpCard } from '@/components/profile/lp-card';
+import { LpChart } from '@/components/profile/lp-chart';
 import { MasteryGrid } from '@/components/profile/mastery-grid';
 import { MatchHistory } from '@/components/profile/match-history';
 import { ChampionStats, PlayedWith, ProfileStore } from '@/components/profile/profile-store';
@@ -23,7 +23,7 @@ import { analyze } from '@/lib/analysis';
 import { championIcon, championSplash, profileIcon } from '@/lib/assets';
 import { formatCompact } from '@/lib/format';
 import { botConfigured, getWatched } from '@/lib/bot';
-import { attachLp, getLpSeries, lpByDay, type LpQueue } from '@/lib/lp';
+import { attachLp, getLpSeries, lpByDay, rankedByDay, type LpQueue } from '@/lib/lp';
 import { QUEUE_FILTERS, resolveQueueFilter } from '@/lib/queues';
 import { REGIONS, isRegion, parseRiotId, profileHref, type RegionId } from '@/lib/regions';
 import {
@@ -38,7 +38,7 @@ import {
 } from '@/lib/riot/api';
 import { describeRiotError } from '@/lib/riot/client';
 import { getRuneTrees, getVersion } from '@/lib/riot/ddragon';
-import type { MasteryInfo, MatchPage, RiotAccount } from '@/lib/riot/types';
+import type { MasteryInfo, MatchPage, RankInfo, RiotAccount } from '@/lib/riot/types';
 
 const VIEWS = {
 	partidas: 'Partidas',
@@ -178,13 +178,18 @@ async function Profile({ region, gameName, tagLine, filterId, view }: ProfilePro
 				*/}
 				<div className='contents xl:col-start-1 xl:row-start-1 xl:grid xl:content-start xl:gap-3'>
 				<div className='order-1 grid content-start gap-3 sm:grid-cols-2 xl:grid-cols-1'>
-					<RankCard title='Solo/Duo' rank={ranks?.solo ?? null} unavailable={ranks === null} />
-					<RankCard title='Flex' rank={ranks?.flex ?? null} unavailable={ranks === null} />
+					<Suspense
+						fallback={
+							<>
+								<RankCard title='Solo/Duo' rank={ranks?.solo ?? null} unavailable={ranks === null} />
+								<RankCard title='Flex' rank={ranks?.flex ?? null} unavailable={ranks === null} />
+							</>
+						}
+					>
+						<Ranks puuid={account.puuid} ranks={ranks} />
+					</Suspense>
 				</div>
 				<aside className='order-3 grid content-start gap-3 sm:grid-cols-2 xl:grid-cols-1'>
-					<Suspense fallback={null}>
-						<LpTrend puuid={account.puuid} />
-					</Suspense>
 					{view === 'partidas' && (
 						<Suspense fallback={<div className='skeleton h-44' />}>
 							<Activity region={region} puuid={account.puuid} />
@@ -346,13 +351,17 @@ async function Live({ region, puuid, version }: { region: RegionId; puuid: strin
 	return <LivePanel live={live} region={region} version={version} puuid={puuid} />;
 }
 
-/** Graficos de LP de las dos colas. No dibuja nada si niki-bot no esta configurado o no sigue a este jugador. */
-async function LpTrend({ puuid }: { puuid: string }) {
+/** Tarjetas de rango de las dos colas, cada una con su grafico de LP si el bot sigue a este jugador. */
+async function Ranks({ puuid, ranks }: { puuid: string; ranks: { solo: RankInfo | null; flex: RankInfo | null } | null }) {
 	const [solo, flex] = await Promise.all([getLpSeries(puuid, 'RANKED_SOLO_5x5'), getLpSeries(puuid, 'RANKED_FLEX_SR')]);
 	return (
 		<>
-			{solo && <LpCard title='Solo/Duo' series={solo} />}
-			{flex && <LpCard title='Flex' series={flex} />}
+			<RankCard title='Solo/Duo' rank={ranks?.solo ?? null} unavailable={ranks === null}>
+				{solo && <LpChart title='Solo/Duo' series={solo} />}
+			</RankCard>
+			<RankCard title='Flex' rank={ranks?.flex ?? null} unavailable={ranks === null}>
+				{flex && <LpChart title='Flex' series={flex} />}
+			</RankCard>
 		</>
 	);
 }
@@ -365,9 +374,27 @@ async function Track({ region, gameName, tagLine, puuid }: { region: RegionId; g
 	return <TrackButton region={region} gameName={gameName} tagLine={tagLine} tracked={watched.some((player) => player.puuid === puuid)} />;
 }
 
-/** Calendario de actividad. Si Riot falla o no hay partidas en el periodo, no dibuja nada. */
+/**
+ * Calendario de actividad. Los dias recientes salen del detalle de las ultimas partidas (todas las colas);
+ * los anteriores, del historial del bot, que solo conoce clasificatorias pero no le cuesta nada a Riot.
+ */
 async function Activity({ region, puuid }: { region: RegionId; puuid: string }) {
-	const activity = await getActivity(region, puuid).catch(() => null);
-	if (!activity || activity.matches === 0) return null;
-	return <ActivityCalendar days={activity.days} matches={activity.matches} now={Date.now()} />;
+	const [activity, solo, flex] = await Promise.all([
+		getActivity(region, puuid).catch(() => null),
+		getLpSeries(puuid, 'RANKED_SOLO_5x5'),
+		getLpSeries(puuid, 'RANKED_FLEX_SR'),
+	]);
+	const days = { ...activity?.days };
+	const oldestDetailed = Object.keys(days).sort()[0];
+	let fromBot = false;
+	for (const [key, day] of Object.entries(rankedByDay([solo ?? [], flex ?? []]))) {
+		if (oldestDetailed && key >= oldestDetailed) continue;
+		days[key] = day;
+		fromBot = true;
+	}
+	if (Object.keys(days).length === 0) return null;
+
+	const recent = activity?.matches ? `Últimas ${activity.matches} partidas de todas las colas` : '';
+	const source = [recent, fromBot ? 'antes de eso, solo clasificatorias (historial del bot)' : ''].filter(Boolean).join('; ');
+	return <ActivityCalendar days={days} source={`${source}.`} now={Date.now()} />;
 }

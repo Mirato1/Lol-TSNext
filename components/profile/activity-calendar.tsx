@@ -1,10 +1,11 @@
 import type { ActivityDay } from '@/lib/riot/api';
+import { Tooltip } from '../tooltip';
 
 const WEEKS = 12;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const TIME_ZONE = 'America/Argentina/Buenos_Aires';
 const KEY = new Intl.DateTimeFormat('en-CA', { timeZone: TIME_ZONE });
-const LABEL = new Intl.DateTimeFormat('es-AR', { timeZone: TIME_ZONE, weekday: 'short', day: 'numeric', month: 'short' });
+const LABEL = new Intl.DateTimeFormat('es-AR', { timeZone: TIME_ZONE, weekday: 'long', day: 'numeric', month: 'long' });
 const WEEKDAY = new Intl.DateTimeFormat('en-US', { timeZone: TIME_ZONE, weekday: 'short' });
 const MONTH = new Intl.DateTimeFormat('es-AR', { timeZone: TIME_ZONE, month: 'short' });
 const WEEKDAY_INDEX: Record<string, number> = { Mon: 0, Tue: 1, Wed: 2, Thu: 3, Fri: 4, Sat: 5, Sun: 6 };
@@ -20,11 +21,16 @@ function cellClass(day: ActivityDay | undefined): string {
 	return ['bg-fg/25', 'bg-fg/40', 'bg-fg/60'][level] ?? 'bg-fg/40';
 }
 
-/**
- * Calendario de las ultimas 12 semanas, una celda por dia y una columna por semana (lunes arriba).
- * `now` llega del servidor para que el calculo de dias no dependa de cuando se hidrata.
- */
-export function ActivityCalendar({ days, matches, now }: { days: Record<string, ActivityDay>; matches: number; now: number }) {
+interface ActivityCalendarProps {
+	days: Record<string, ActivityDay>;
+	/** Aclaracion de donde salen los datos, para el pie de la tarjeta. */
+	source: string;
+	/** Llega del servidor para que el calculo de dias no dependa de cuando se hidrata. */
+	now: number;
+}
+
+/** Calendario de las ultimas 12 semanas: una columna por semana (lunes arriba) y una celda por dia. */
+export function ActivityCalendar({ days, source, now }: ActivityCalendarProps) {
 	// Se retrocede hasta el lunes de la semana actual y de ahi 11 semanas mas.
 	const todayIndex = WEEKDAY_INDEX[WEEKDAY.format(now)] ?? 0;
 	const firstDay = now - (todayIndex + (WEEKS - 1) * 7) * DAY_MS;
@@ -36,16 +42,16 @@ export function ActivityCalendar({ days, matches, now }: { days: Record<string, 
 		}),
 	);
 
-	const active = Object.values(days);
-	const wins = active.reduce((sum, day) => sum + day.wins, 0);
-	const losses = active.reduce((sum, day) => sum + day.losses, 0);
+	const shown = weeks.flat().flatMap((cell) => (days[cell.key] ? [days[cell.key] as ActivityDay] : []));
+	const wins = shown.reduce((sum, day) => sum + day.wins, 0);
+	const losses = shown.reduce((sum, day) => sum + day.losses, 0);
 
 	return (
 		<section className='panel p-4'>
 			<div className='flex items-baseline justify-between'>
 				<h2 className='kicker'>Actividad</h2>
 				<p className='text-xs text-muted tabular-nums'>
-					{active.length} días · <span className='text-win'>{wins}V</span> <span className='text-loss'>{losses}D</span>
+					{shown.length} días · <span className='text-win'>{wins}V</span> <span className='text-loss'>{losses}D</span>
 				</p>
 			</div>
 
@@ -59,16 +65,29 @@ export function ActivityCalendar({ days, matches, now }: { days: Record<string, 
 						<div key={first?.key ?? i} className='grid flex-1 gap-1'>
 							<p className='h-3 text-[9px] leading-3 text-muted capitalize'>{month.replace('.', '')}</p>
 							{week.map((cell) => {
+								if (cell.future) return <span key={cell.key} className='aspect-square' />;
 								const day = days[cell.key];
-								const label = day ? `${LABEL.format(cell.at)}: ${day.wins}V ${day.losses}D` : `${LABEL.format(cell.at)}: sin partidas`;
+								const games = day ? day.wins + day.losses : 0;
 								return (
-									<span
+									<Tooltip
 										key={cell.key}
-										title={cell.future ? undefined : label}
-										aria-label={cell.future ? undefined : label}
-										role={cell.future ? undefined : 'img'}
-										className={`aspect-square rounded-[3px] ${cell.future ? 'opacity-0' : cellClass(day)}`}
-									/>
+										className='aspect-square'
+										content={
+											<>
+												<span className='block font-bold capitalize'>{LABEL.format(cell.at)}</span>
+												{day ? (
+													<span className='mt-0.5 block tabular-nums'>
+														{games} {games === 1 ? 'partida' : 'partidas'} · <span className='font-bold text-win'>{day.wins}V</span>{' '}
+														<span className='font-bold text-loss'>{day.losses}D</span>
+													</span>
+												) : (
+													<span className='mt-0.5 block text-muted'>Sin partidas</span>
+												)}
+											</>
+										}
+									>
+										<span className={`size-full rounded-[3px] ${cellClass(day)}`} />
+									</Tooltip>
 								);
 							})}
 						</div>
@@ -76,11 +95,15 @@ export function ActivityCalendar({ days, matches, now }: { days: Record<string, 
 				})}
 			</div>
 
-			<p className='mt-3 flex items-center gap-1.5 text-[11px] text-muted'>
-				<span className='size-2.5 rounded-[3px] bg-win' /> Día ganador
-				<span className='ml-2 size-2.5 rounded-[3px] bg-loss' /> Día perdedor
-				<span className='ml-auto'>Últimas {matches} partidas</span>
+			<p className='mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted'>
+				<span className='flex items-center gap-1.5'>
+					<span className='size-2.5 rounded-[3px] bg-win' /> Día ganador
+				</span>
+				<span className='flex items-center gap-1.5'>
+					<span className='size-2.5 rounded-[3px] bg-loss' /> Día perdedor
+				</span>
 			</p>
+			<p className='mt-1.5 text-[11px] leading-snug text-muted'>{source}</p>
 		</section>
 	);
 }

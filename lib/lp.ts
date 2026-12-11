@@ -18,6 +18,9 @@ export interface LpPoint {
 	lp: number;
 	/** LP en una escala continua (suma tiers y divisiones); sirve para restar. */
 	total: number;
+	/** Record acumulado de la temporada en ese momento; null en registros viejos. */
+	wins: number | null;
+	losses: number | null;
 }
 
 interface BotPoint {
@@ -25,6 +28,8 @@ interface BotPoint {
 	rank: string;
 	lp: number;
 	total_lp: number;
+	wins?: number | null;
+	losses?: number | null;
 	recorded_at: string;
 }
 
@@ -43,6 +48,8 @@ export async function getLpSeries(puuid: string, queue: LpQueue): Promise<LpPoin
 				division: point.rank,
 				lp: point.lp,
 				total: point.total_lp,
+				wins: point.wins ?? null,
+				losses: point.losses ?? null,
 			}))
 			.filter((point) => Number.isFinite(point.at));
 	} catch {
@@ -94,4 +101,29 @@ export async function attachLp(matches: MatchSummary[], puuid: string): Promise<
 		const after = points.find((point) => point.at > match.endedAt + SLACK && point.at <= match.endedAt + WINDOW);
 		if (before && after) match.lp = after.total - before.total;
 	}
+}
+
+/**
+ * Victorias y derrotas clasificatorias por dia, deducidas de como cambia el record acumulado entre
+ * dos registros seguidos. No le cuesta nada a Riot y cubre todo lo que el bot tenga guardado.
+ */
+export function rankedByDay(seriesList: LpPoint[][]): Record<string, { wins: number; losses: number }> {
+	const days: Record<string, { wins: number; losses: number }> = {};
+	for (const series of seriesList) {
+		let previous: LpPoint | undefined;
+		for (const point of series) {
+			if (previous && previous.wins !== null && previous.losses !== null && point.wins !== null && point.losses !== null) {
+				const wins = point.wins - previous.wins;
+				const losses = point.losses - previous.losses;
+				// Un salto negativo o enorme es un cambio de temporada o un hueco del seguimiento, no un dia de juego.
+				if (wins >= 0 && losses >= 0 && wins + losses > 0 && wins + losses <= 30) {
+					const day = (days[DAY_KEY.format(point.at)] ??= { wins: 0, losses: 0 });
+					day.wins += wins;
+					day.losses += losses;
+				}
+			}
+			previous = point;
+		}
+	}
+	return days;
 }
