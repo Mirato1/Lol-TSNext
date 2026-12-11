@@ -24,6 +24,7 @@ export function AccountCard({ account, overview, matches, version, index }: Acco
 	const rank = ranks?.solo ?? ranks?.flex ?? null;
 	const queue = ranks?.solo ? 'Solo/Duo' : 'Flex';
 	const recent = matches.filter((m) => !m.remake).slice(0, 10);
+	const recentWins = recent.filter((m) => m.me.win).length;
 
 	return (
 		<Link
@@ -61,26 +62,32 @@ export function AccountCard({ account, overview, matches, version, index }: Acco
 				</div>
 			)}
 
-			<div className='flex items-end justify-between gap-4'>
-				{!overview ? (
-					<p className='text-sm text-muted'>Sin datos por ahora</p>
-				) : rank ? (
-					<div className='flex items-center gap-2.5'>
-						<GameIcon src={tierCrest(rank.tier)} alt='' eager className='size-10 bg-transparent object-contain' />
-						<div>
-							<p className='leading-tight font-bold'>{tierLabel(rank.tier, rank.division)}</p>
-							<p className='text-xs text-muted'>
-								{rank.lp} LP · {winRate(rank.wins, rank.losses)}% · {queue}
-							</p>
-						</div>
+			{/* Misma estructura con o sin rango, asi las tarjetas quedan alineadas entre si. */}
+			<div className='mt-auto flex min-h-10 items-center justify-between gap-4'>
+				<div className='flex min-w-0 items-center gap-2.5'>
+					<GameIcon
+						src={tierCrest(rank?.tier ?? 'unranked')}
+						alt=''
+						eager
+						className={`size-10 shrink-0 bg-transparent object-contain ${rank ? '' : 'opacity-50'}`}
+					/>
+					<div className='min-w-0'>
+						<p className={`truncate leading-tight font-bold ${rank ? '' : 'text-fg/70'}`}>
+							{!overview ? 'Sin datos por ahora' : rank ? tierLabel(rank.tier, rank.division) : overview.ranks ? 'Sin clasificar' : 'Rango no disponible'}
+						</p>
+						<p className='truncate text-xs text-muted'>
+							{rank
+								? `${rank.lp} LP · ${winRate(rank.wins, rank.losses)}% · ${queue}`
+								: recent.length > 0
+									? `${recentWins}V ${recent.length - recentWins}D · últimas ${recent.length}`
+									: 'Sin partidas recientes'}
+						</p>
 					</div>
-				) : (
-					<p className='text-sm text-muted'>{overview.ranks ? 'Sin clasificar' : 'Rango no disponible'}</p>
-				)}
+				</div>
 
 				{/* Racha: un bloque por partida, la mas nueva a la izquierda. */}
 				{recent.length > 0 && (
-					<ol aria-label='Últimas partidas' className='flex gap-[3px]'>
+					<ol aria-label='Últimas partidas' className='flex shrink-0 gap-[3px]'>
 						{recent.map((m) => (
 							<li key={m.id} title={m.me.win ? 'Victoria' : 'Derrota'} className={`h-6 w-1.5 rounded-full ${m.me.win ? 'bg-win' : 'bg-loss/70'}`} />
 						))}
