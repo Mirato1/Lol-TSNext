@@ -30,7 +30,7 @@ import { botConfigured, getWatched } from '@/lib/bot';
 import { attachLp, getLpSeries, lpByDay, rankedByDay, type LpQueue } from '@/lib/lp';
 import { QUEUE_FILTERS, resolveQueueFilter } from '@/lib/queues';
 import { REGIONS, compareHref, isRegion, parseRiotId, profileHref, type RegionId } from '@/lib/regions';
-import { ScalesIcon } from '@phosphor-icons/react/dist/ssr';
+import { ArrowLeftIcon, ScalesIcon } from '@phosphor-icons/react/dist/ssr';
 import {
 	getAccount,
 	getActivity,
@@ -307,7 +307,7 @@ async function Profile({ region, gameName, tagLine, filterId, view: requested, g
 
 					{champion && (
 						<Suspense key={champion} fallback={<HistorySkeleton />}>
-							<Champion region={region} puuid={account.puuid} version={version} champion={champion} />
+							<Champion region={region} puuid={account.puuid} version={version} champion={champion} href={href} />
 						</Suspense>
 					)}
 					{view === 'maestria' && (
@@ -399,7 +399,7 @@ async function Mastery({ region, puuid, version, href }: { region: RegionId; puu
 }
 
 /** Detalle de un campeon del jugador: su resumen y las partidas recientes en las que lo uso. */
-async function Champion({ region, puuid, version, champion: requested }: { region: RegionId; puuid: string; version: string; champion: string }) {
+async function Champion({ region, puuid, version, champion: requested, href }: { region: RegionId; puuid: string; version: string; champion: string; href: string }) {
 	const champions = await getChampionMap(version);
 	const champion = [...champions.values()].find((entry) => entry.id.toLowerCase() === requested.toLowerCase());
 	if (!champion) return <StateMessage title='Campeón desconocido' detail='No existe un campeón con ese nombre. Elegí uno desde la maestría o el historial.' />;
@@ -414,6 +414,15 @@ async function Champion({ region, puuid, version, champion: requested }: { regio
 		await attachLp(matches, puuid);
 		return (
 			<div className='grid gap-3'>
+				{/* Salida explicita del detalle: las pestañas solas no dejan claro como volver. */}
+				<Link
+					href={href}
+					scroll={false}
+					className='panel flex w-fit items-center gap-2 px-3.5 py-2 text-sm font-semibold text-fg/80 transition-colors hover:border-accent/60 hover:text-accent-hi'
+				>
+					<ArrowLeftIcon size={15} weight='bold' />
+					Volver a todas las partidas
+				</Link>
 				<ChampionPanel
 					champion={champion}
 					mastery={masteries.find((mastery) => mastery.champion === champion.id) ?? null}
