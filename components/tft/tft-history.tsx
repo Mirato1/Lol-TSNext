@@ -268,7 +268,7 @@ function LobbyRow({ player, isMe, region, version }: { player: TftPlayer; isMe: 
 			<div className='w-36 min-w-0'>
 				{player.name ? (
 					<Link
-						href={`${profileHref(region, player.name, player.tag)}?vista=tft`}
+						href={`${profileHref(region, player.name, player.tag)}?juego=tft`}
 						prefetch={false}
 						className={`block truncate text-sm transition-colors hover:text-accent-hi ${isMe ? 'font-bold' : 'font-semibold'}`}
 					>

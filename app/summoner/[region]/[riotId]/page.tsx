@@ -18,6 +18,7 @@ import { RankCard } from '@/components/profile/rank-card';
 import { RefreshButton } from '@/components/profile/refresh-button';
 import { HistorySkeleton, ProfileSkeleton } from '@/components/profile/skeletons';
 import { StateMessage } from '@/components/profile/state-message';
+import { TftFavorites } from '@/components/tft/tft-favorites';
 import { TftHistory } from '@/components/tft/tft-history';
 import { TrackButton } from '@/components/profile/track-button';
 import { analyze } from '@/lib/analysis';
@@ -46,15 +47,15 @@ const VIEWS = {
 	partidas: 'Partidas',
 	analisis: 'Análisis',
 	maestria: 'Maestría',
-	tft: 'TFT',
 	'en-vivo': 'En vivo',
 } as const;
 
 type View = keyof typeof VIEWS;
+type Game = 'lol' | 'tft';
 
 interface PageProps {
 	params: Promise<{ region: string; riotId: string }>;
-	searchParams: Promise<{ cola?: string; vista?: string }>;
+	searchParams: Promise<{ cola?: string; vista?: string; juego?: string }>;
 }
 
 function resolveParams(region: string, riotId: string) {
@@ -74,15 +75,17 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 }
 
 export default async function SummonerPage({ params, searchParams }: PageProps) {
-	const [{ region, riotId }, { cola, vista }] = await Promise.all([params, searchParams]);
+	const [{ region, riotId }, { cola, vista, juego }] = await Promise.all([params, searchParams]);
 	const target = resolveParams(region, riotId);
 	if (!target) notFound();
 	const view: View = vista && vista in VIEWS ? (vista as View) : 'partidas';
+	// TFT es otro juego, no una vista de LoL. `vista=tft` se acepta por los links viejos.
+	const game: Game = (juego === 'tft' || vista === 'tft') && tftConfigured() ? 'tft' : 'lol';
 
 	return (
 		<main>
 			<Suspense fallback={<ProfileSkeleton />}>
-				<Profile region={target.region} gameName={target.gameName} tagLine={target.tagLine} filterId={cola} view={view} />
+				<Profile region={target.region} gameName={target.gameName} tagLine={target.tagLine} filterId={cola} view={view} game={game} />
 			</Suspense>
 		</main>
 	);
@@ -94,9 +97,10 @@ interface ProfileProps {
 	tagLine: string;
 	filterId: string | undefined;
 	view: View;
+	game: Game;
 }
 
-async function Profile({ region, gameName, tagLine, filterId, view }: ProfileProps) {
+async function Profile({ region, gameName, tagLine, filterId, view, game }: ProfileProps) {
 	let account: RiotAccount;
 	let overview: PlayerOverview;
 	try {
@@ -122,7 +126,9 @@ async function Profile({ region, gameName, tagLine, filterId, view }: ProfilePro
 	const { summoner, live, ranks, masteries } = overview;
 	const main = masteries[0]?.champion ?? 'Aatrox';
 	// La pestaña "En vivo" solo existe mientras el jugador esta en partida.
-	const tabs = (Object.keys(VIEWS) as View[]).filter((id) => (id !== 'en-vivo' || live !== null) && (id !== 'tft' || tftConfigured()));
+	const tabs = (Object.keys(VIEWS) as View[]).filter((id) => id !== 'en-vivo' || live !== null);
+	// En modo TFT hace falta su PUUID (distinto del de LoL) para el historial y para "Actualizar".
+	const tftAccount = game === 'tft' ? await getTftAccount(region, account.gameName, account.tagLine).catch(() => null) : null;
 
 	return (
 		<ProfileStore>
@@ -157,12 +163,35 @@ async function Profile({ region, gameName, tagLine, filterId, view }: ProfilePro
 							<span className='rounded bg-bg/70 px-1.5 py-0.5 text-fg'>{REGIONS[region].label}</span>
 							{masteries[0] && <span>Main {masteries[0].name}</span>}
 						</p>
-						<h1 style={{ '--i': 2 } as React.CSSProperties} className='rise display mt-2 text-[clamp(2.5rem,7vw,5.25rem)] font-black [text-shadow:0_4px_30px_rgb(0_0_0/0.7)]'>
+						<h1 style={{ '--i': 2 } as React.CSSProperties} className='rise display mt-2 text-[clamp(1.9rem,7vw,5.25rem)] font-black [overflow-wrap:anywhere] [text-shadow:0_4px_30px_rgb(0_0_0/0.7)]'>
 							{account.gameName}
-							<span className='ml-2 text-[0.32em] font-semibold tracking-normal text-fg/75'>#{account.tagLine}</span>
+							<span className='ml-2 inline-block text-[0.32em] font-semibold tracking-normal whitespace-nowrap text-fg/75'>#{account.tagLine}</span>
 						</h1>
 						<div style={{ '--i': 3 } as React.CSSProperties} className='rise mt-4 flex flex-wrap items-center gap-3'>
-							<RefreshButton puuid={account.puuid} />
+							{tftConfigured() && (
+								<nav aria-label='Juego' className='flex gap-1 rounded-full border border-line-strong bg-bg/70 p-1 backdrop-blur-md'>
+									{(
+										[
+											{ id: 'lol', label: 'League of Legends', short: 'LoL', to: href },
+											{ id: 'tft', label: 'Teamfight Tactics', short: 'TFT', to: `${href}?juego=tft` },
+										] as const
+									).map((option) => (
+										<Link
+											key={option.id}
+											href={option.to}
+											scroll={false}
+											aria-current={game === option.id ? 'page' : undefined}
+											className={`rounded-full px-3.5 py-1 text-xs font-bold tracking-wide whitespace-nowrap transition-colors ${
+												game === option.id ? 'bg-fg text-bg' : 'text-fg/75 hover:bg-fg/10 hover:text-fg'
+											}`}
+										>
+											<span className='hidden sm:inline'>{option.label}</span>
+											<span className='sm:hidden'>{option.short}</span>
+										</Link>
+									))}
+								</nav>
+							)}
+							<RefreshButton puuid={account.puuid} tftPuuid={tftAccount?.puuid} />
 							{botConfigured() && (
 								<Suspense fallback={null}>
 									<Track region={region} gameName={account.gameName} tagLine={account.tagLine} puuid={account.puuid} />
@@ -174,6 +203,11 @@ async function Profile({ region, gameName, tagLine, filterId, view }: ProfilePro
 				</div>
 			</header>
 
+			{game === 'tft' ? (
+				<Suspense fallback={<div className='mx-auto max-w-[1400px] px-4 pb-6 sm:px-6'><HistorySkeleton /></div>}>
+					<TftBody region={region} puuid={tftAccount?.puuid ?? null} version={version} />
+				</Suspense>
+			) : (
 			<div className='mx-auto grid max-w-[1400px] grid-cols-1 gap-5 px-4 pb-6 sm:px-6 xl:grid-cols-[320px_minmax(0,1fr)]'>
 				{/*
 				  En escritorio esto es la columna izquierda. En pantallas chicas el contenedor se "disuelve" (contents)
@@ -257,11 +291,6 @@ async function Profile({ region, gameName, tagLine, filterId, view }: ProfilePro
 							<Analysis region={region} puuid={account.puuid} />
 						</Suspense>
 					)}
-					{view === 'tft' && (
-						<Suspense fallback={<HistorySkeleton />}>
-							<Tft region={region} gameName={account.gameName} tagLine={account.tagLine} version={version} />
-						</Suspense>
-					)}
 					{view === 'en-vivo' && (
 						<Suspense fallback={<HistorySkeleton />}>
 							<Live region={region} puuid={account.puuid} version={version} />
@@ -286,6 +315,7 @@ async function Profile({ region, gameName, tagLine, filterId, view }: ProfilePro
 					)}
 				</section>
 			</div>
+			)}
 		</ProfileStore>
 	);
 }
@@ -407,34 +437,51 @@ async function Activity({ region, puuid }: { region: RegionId; puuid: string }) 
 	return <ActivityCalendar days={days} source={`${source}.`} now={Date.now()} />;
 }
 
+
 /**
- * Vista de Teamfight Tactics. Usa la key de TFT, que identifica al jugador con otro PUUID,
- * asi que vuelve a resolver el Riot ID en lugar de reutilizar la cuenta de LoL.
+ * Cuerpo del perfil en modo TFT: a la izquierda el rango con su grafico de LP y lo que mas usa;
+ * a la derecha el historial. Recibe el PUUID de TFT, que no es el mismo que el de LoL.
  */
-async function Tft({ region, gameName, tagLine, version }: { region: RegionId; gameName: string; tagLine: string; version: string }) {
+async function TftBody({ region, puuid, version }: { region: RegionId; puuid: string | null; version: string }) {
+	if (!puuid) {
+		return (
+			<div className='mx-auto max-w-[1400px] px-4 pb-6 sm:px-6'>
+				<StateMessage title='Sin datos de TFT' detail='No pudimos encontrar a este jugador con la key de Teamfight Tactics.' />
+			</div>
+		);
+	}
 	try {
-		const account = await getTftAccount(region, gameName, tagLine);
 		const [ranks, page, series] = await Promise.all([
-			getTftRanks(region, account.puuid).catch(() => []),
-			getTftMatchPage(region, account.puuid),
-			getLpSeries(account.puuid, 'RANKED_TFT'),
+			getTftRanks(region, puuid).catch(() => []),
+			getTftMatchPage(region, puuid),
+			getLpSeries(puuid, 'RANKED_TFT'),
 		]);
 		return (
-			<div className='grid grid-cols-1 gap-3'>
-				{ranks.length > 0 && (
-					<div className='grid gap-3 sm:grid-cols-2'>
+			<div className='mx-auto grid max-w-[1400px] grid-cols-1 gap-5 px-4 pb-6 sm:px-6 xl:grid-cols-[320px_minmax(0,1fr)]'>
+				<div className='contents xl:col-start-1 xl:row-start-1 xl:grid xl:content-start xl:gap-3'>
+					<div className='order-1 grid content-start gap-3 sm:grid-cols-2 xl:grid-cols-1'>
+						{ranks.length === 0 && <RankCard title='TFT Clasificatoria' rank={null} unavailable={false} />}
 						{ranks.map((rank) => (
 							<RankCard key={rank.queue} title={`TFT ${rank.queue}`} rank={{ ...rank, hotStreak: false }} unavailable={false}>
 								{rank.queue === 'Clasificatoria' && series && <LpChart title='TFT' series={series} />}
 							</RankCard>
 						))}
 					</div>
-				)}
-				<TftHistory key={page.matches[0]?.id ?? 'empty'} region={region} puuid={account.puuid} version={version} initial={page} />
+					<aside className='order-3 grid content-start gap-3 sm:grid-cols-2 xl:grid-cols-1'>
+						<TftFavorites matches={page.matches} version={version} />
+					</aside>
+				</div>
+				<section className='order-2 min-w-0 xl:col-start-2 xl:row-start-1'>
+					<TftHistory key={page.matches[0]?.id ?? 'empty'} region={region} puuid={puuid} version={version} initial={page} />
+				</section>
 			</div>
 		);
 	} catch (error) {
 		const { title, detail } = describeRiotError(error);
-		return <StateMessage title={title} detail={detail} />;
+		return (
+			<div className='mx-auto max-w-[1400px] px-4 pb-6 sm:px-6'>
+				<StateMessage title={title} detail={detail} />
+			</div>
+		);
 	}
 }

@@ -83,7 +83,7 @@ export function WatchedTable({ players }: { players: WatchedPlayer[] }) {
 									<td className='py-2.5 pr-4'>
 										{player.tft && player.region ? (
 											<Link
-												href={`${profileHref(player.region, player.gameName, player.tagLine)}?vista=tft`}
+												href={`${profileHref(player.region, player.gameName, player.tagLine)}?juego=tft`}
 												prefetch={false}
 												aria-label={`Perfil de TFT de ${player.gameName}`}
 												className='inline-block rounded-md transition-opacity hover:opacity-75'
