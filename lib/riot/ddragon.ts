@@ -94,6 +94,19 @@ export const getItemMap = cache(async (version: string): Promise<Record<string, 
 	return items;
 });
 
+/** Ids de las botas terminadas (las basicas de 300 de oro no cuentan). */
+export const getBootIds = cache(async (version: string): Promise<Set<number>> => {
+	const json = await getJson<{ data: Record<string, { tags?: string[]; gold: { total: number } }> }>(
+		`${BASE}/cdn/${version}/data/es_AR/item.json`,
+		false,
+	);
+	const boots = new Set<number>();
+	for (const [id, item] of Object.entries(json.data)) {
+		if (item.tags?.includes('Boots') && item.gold.total > 300) boots.add(Number(id));
+	}
+	return boots;
+});
+
 /** Las cuatro habilidades (Q W E R) de un campeon. */
 export const getChampionSpells = cache(async (version: string, champion: string): Promise<{ name: string; icon: string }[]> => {
 	const json = await getJson<{ data: Record<string, { spells: { name: string; image: { full: string } }[] }> }>(

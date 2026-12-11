@@ -46,7 +46,7 @@ import {
 	type PlayerOverview,
 } from '@/lib/riot/api';
 import { describeRiotError } from '@/lib/riot/client';
-import { getChampionMap, getItemMap, getRuneTrees, getVersion } from '@/lib/riot/ddragon';
+import { getBootIds, getChampionMap, getItemMap, getRuneTrees, getVersion } from '@/lib/riot/ddragon';
 import { getTftAccount, getTftMatchPage, getTftRanks, tftConfigured } from '@/lib/tft/api';
 import type { MasteryInfo, MatchPage, RankInfo, RiotAccount } from '@/lib/riot/types';
 
@@ -414,11 +414,12 @@ async function Champion({ region, puuid, version, champion: requested, href }: {
 	if (!champion) return <StateMessage title='Campeón desconocido' detail='No existe un campeón con ese nombre. Elegí uno desde la maestría o el historial.' />;
 
 	try {
-		const [{ matches, sample }, masteries, items, runeTrees] = await Promise.all([
+		const [{ matches, sample }, masteries, items, runeTrees, bootIds] = await Promise.all([
 			getChampionMatches(region, puuid, champion.id),
 			getAllMasteries(region, puuid).catch(() => [] as MasteryInfo[]),
 			getItemMap(version),
 			getRuneTrees(version),
+			getBootIds(version),
 		]);
 		await attachLp(matches, puuid);
 		return (
@@ -435,7 +436,7 @@ async function Champion({ region, puuid, version, champion: requested, href }: {
 				<ChampionPanel
 					champion={champion}
 					mastery={masteries.find((mastery) => mastery.champion === champion.id) ?? null}
-					report={championReport(matches, items)}
+					report={championReport(matches, items, bootIds)}
 					sample={sample}
 					version={version}
 					runeTrees={runeTrees}

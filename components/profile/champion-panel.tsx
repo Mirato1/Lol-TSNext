@@ -31,6 +31,26 @@ function UsageRecord({ usage }: { usage: Usage }) {
 	);
 }
 
+function ItemGrid({ items, version }: { items: (Usage & { id: number })[]; version: string }) {
+	return (
+		<ul className='mt-3 grid grid-cols-4 gap-x-2 gap-y-3'>
+			{items.map((item) => {
+				const rate = winRate(item.wins, item.games - item.wins);
+				return (
+					<li key={item.id} className='grid justify-items-center gap-1 text-center'>
+						<ItemIcon version={version} id={item.id} className='size-10 rounded-md' />
+						<p className='text-xs leading-tight tabular-nums'>
+							<span className='font-bold'>{item.games}</span>
+							<span className='text-muted'> · </span>
+							<span className={`font-semibold ${rateTone(rate)}`}>{rate}%</span>
+						</p>
+					</li>
+				);
+			})}
+		</ul>
+	);
+}
+
 /** Cabecera y resumen de un campeon del jugador: maestria, objetos, runas y rivales de linea. */
 export function ChampionPanel({ champion, mastery, report, sample, version, runeTrees, now }: ChampionPanelProps) {
 	// Nombre de cada runa o rama a partir de la ruta de su icono.
@@ -90,21 +110,13 @@ export function ChampionPanel({ champion, mastery, report, sample, version, rune
 						{report.items.length === 0 ? (
 							<p className='mt-3 text-sm text-muted'>Sin objetos completos en estas partidas.</p>
 						) : (
-							<ul className='mt-3 grid grid-cols-4 gap-x-2 gap-y-3'>
-								{report.items.map((item) => {
-									const rate = winRate(item.wins, item.games - item.wins);
-									return (
-										<li key={item.id} className='grid justify-items-center gap-1 text-center'>
-											<ItemIcon version={version} id={item.id} className='size-10 rounded-md' />
-											<p className='text-xs leading-tight tabular-nums'>
-												<span className='font-bold'>{item.games}</span>
-												<span className='text-muted'> · </span>
-												<span className={`font-semibold ${rateTone(rate)}`}>{rate}%</span>
-											</p>
-										</li>
-									);
-								})}
-							</ul>
+							<ItemGrid items={report.items} version={version} />
+						)}
+						{report.boots.length > 0 && (
+							<>
+								<h4 className='mt-4 text-xs font-semibold text-fg/70'>Botas</h4>
+								<ItemGrid items={report.boots} version={version} />
+							</>
 						)}
 						<p className='mt-3 text-xs text-muted'>Partidas en las que lo tuvo y su winrate.</p>
 					</section>
