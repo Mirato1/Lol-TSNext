@@ -148,6 +148,25 @@ export interface LiveGame {
 	startedAt: number;
 }
 
+export interface LivePlayer {
+	puuid: string | null;
+	name: string;
+	tag: string;
+	champion: string;
+	championName: string;
+	teamId: number;
+	spells: (string | null)[];
+	keystone: string | null;
+	/** Rango de Solo/Duo, o null si no esta clasificado o no se pudo consultar. */
+	rank: RankInfo | null;
+}
+
+export interface LiveDetail {
+	queue: string;
+	startedAt: number;
+	players: LivePlayer[];
+}
+
 export interface TeamLine {
 	teamId: number;
 	win: boolean;
@@ -194,6 +213,8 @@ export interface MasteryInfo {
 	level: number;
 	points: number;
 	lastPlayed: number;
+	/** Epiteto del campeon, ej. "la Espada Darkin". */
+	title: string;
 }
 
 /** Nombre, descripcion en texto plano y precio de un objeto, para el tooltip. */

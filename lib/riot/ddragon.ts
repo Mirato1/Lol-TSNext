@@ -49,12 +49,12 @@ export const getRuneMap = cache(async (version: string): Promise<Map<number, str
 });
 
 /** Key numerica de campeon a su id de Data Dragon y nombre visible. */
-export const getChampionMap = cache(async (version: string): Promise<Map<number, { id: string; name: string }>> => {
-	const json = await getJson<{ data: Record<string, { id: string; key: string; name: string }> }>(
+export const getChampionMap = cache(async (version: string): Promise<Map<number, { id: string; name: string; title: string }>> => {
+	const json = await getJson<{ data: Record<string, { id: string; key: string; name: string; title: string }> }>(
 		`${BASE}/cdn/${version}/data/es_AR/champion.json`,
 		false,
 	);
-	return new Map(Object.values(json.data).map((champ) => [Number(champ.key), { id: champ.id, name: champ.name }]));
+	return new Map(Object.values(json.data).map((champ) => [Number(champ.key), { id: champ.id, name: champ.name, title: champ.title }]));
 });
 
 /** Arboles de runas completos (todas las opciones de cada fila), para la vista detallada. */

@@ -6,7 +6,9 @@ import { summarizeMatch } from './transform';
 import { queueName } from '../queues';
 import type {
 	BuildInfo,
+	LiveDetail,
 	LiveGame,
+	LivePlayer,
 	MasteryInfo,
 	MatchPage,
 	MatchSummary,
@@ -85,6 +87,7 @@ async function toMasteryInfo(masteries: RiotMastery[], version: string): Promise
 				level: mastery.championLevel,
 				points: mastery.championPoints,
 				lastPlayed: mastery.lastPlayTime,
+				title: champion.title,
 			},
 		];
 	});
@@ -101,10 +104,23 @@ export async function getAllMasteries(region: RegionId, puuid: string): Promise<
 	return toMasteryInfo(masteries, version);
 }
 
-export async function getMatchPage(region: RegionId, puuid: string, start = 0, queue?: number): Promise<MatchPage> {
+interface MatchPageOptions {
+	count?: number;
+	/** Filtro de tipo de la API de Riot. */
+	type?: 'ranked' | 'normal';
+}
+
+export async function getMatchPage(
+	region: RegionId,
+	puuid: string,
+	start = 0,
+	queue?: number,
+	{ count = MATCH_PAGE_SIZE, type }: MatchPageOptions = {},
+): Promise<MatchPage> {
 	const cluster = REGIONS[region].cluster;
-	const query = new URLSearchParams({ start: String(start), count: String(MATCH_PAGE_SIZE) });
+	const query = new URLSearchParams({ start: String(start), count: String(count) });
 	if (queue !== undefined) query.set('queue', String(queue));
+	if (type) query.set('type', type);
 
 	const [ids, version] = await Promise.all([
 		riotFetch<string[]>(cluster, `/lol/match/v5/matches/by-puuid/${puuid}/ids?${query}`, {
@@ -130,7 +146,7 @@ export async function getMatchPage(region: RegionId, puuid: string, start = 0, q
 	const firstFailure = results.find((r) => r.status === 'rejected');
 	if (ids.length > 0 && matches.length === 0 && firstFailure) throw firstFailure.reason;
 
-	return { matches, nextStart: ids.length === MATCH_PAGE_SIZE ? start + MATCH_PAGE_SIZE : null };
+	return { matches, nextStart: ids.length === count ? start + count : null };
 }
 
 export interface PlayerOverview {
@@ -156,7 +172,15 @@ interface RiotActiveGame {
 	gameQueueConfigId: number;
 	gameMode: string;
 	gameStartTime: number;
-	participants: { puuid: string; championId: number }[];
+	participants: {
+		puuid: string | null;
+		championId: number;
+		teamId: number;
+		riotId?: string;
+		spell1Id: number;
+		spell2Id: number;
+		perks?: { perkIds: number[] };
+	}[];
 }
 
 /** Partida en curso del jugador, o null si no esta jugando (o si la key no tiene acceso a spectator). */
@@ -233,4 +257,62 @@ export async function getBuild(region: RegionId, matchId: string, puuid: string,
 
 	const spells = await getChampionSpells(version, champion).catch(() => []);
 	return { purchases, skills, spells };
+}
+
+const ANALYSIS_SAMPLE = 20;
+
+/**
+ * Muestra para el analisis del jugador. Prefiere clasificatorias; si hay pocas completa con normales,
+ * y si aun asi no alcanza usa lo ultimo que haya jugado.
+ */
+export async function getAnalysisMatches(
+	region: RegionId,
+	puuid: string,
+): Promise<{ matches: MatchSummary[]; basis: 'ranked' | 'mixed' | 'all' }> {
+	const ranked = await getMatchPage(region, puuid, 0, undefined, { count: ANALYSIS_SAMPLE, type: 'ranked' });
+	if (ranked.matches.length >= 10) return { matches: ranked.matches, basis: 'ranked' };
+
+	const missing = ANALYSIS_SAMPLE - ranked.matches.length;
+	const normal = await getMatchPage(region, puuid, 0, undefined, { count: missing, type: 'normal' }).catch(() => null);
+	const mixed = [...ranked.matches, ...(normal?.matches ?? [])].sort((a, b) => b.endedAt - a.endedAt);
+	if (mixed.length >= 5) return { matches: mixed, basis: ranked.matches.length === mixed.length ? 'ranked' : 'mixed' };
+
+	const any = await getMatchPage(region, puuid, 0, undefined, { count: ANALYSIS_SAMPLE });
+	return { matches: any.matches, basis: 'all' };
+}
+
+/** Partida en curso con los diez jugadores y su rango de Solo/Duo. */
+export async function getLiveDetail(region: RegionId, puuid: string): Promise<LiveDetail | null> {
+	let game: RiotActiveGame;
+	try {
+		game = await riotFetch<RiotActiveGame>(REGIONS[region].platform, `/lol/spectator/v5/active-games/by-summoner/${puuid}`, {
+			revalidate: MINUTE,
+			tags: [playerTag(puuid)],
+		});
+	} catch {
+		return null;
+	}
+	const version = await getVersion();
+	const [champions, spells, runes] = await Promise.all([getChampionMap(version), getSpellMap(version), getRuneMap(version)]);
+
+	const players = await Promise.all(
+		game.participants.map(async (p): Promise<LivePlayer> => {
+			const [name = '', tag = ''] = (p.riotId ?? '').split('#');
+			const champion = champions.get(p.championId);
+			const keystoneId = p.perks?.perkIds[0];
+			const ranks = p.puuid ? await getRanks(region, p.puuid).catch(() => null) : null;
+			return {
+				puuid: p.puuid,
+				name,
+				tag,
+				champion: champion?.id ?? '',
+				championName: champion?.name ?? '',
+				teamId: p.teamId,
+				spells: [spells.get(p.spell1Id) ?? null, spells.get(p.spell2Id) ?? null],
+				keystone: (keystoneId !== undefined && runes.get(keystoneId)) || null,
+				rank: ranks?.solo ?? null,
+			};
+		}),
+	);
+	return { queue: queueName(game.gameQueueConfigId, game.gameMode), startedAt: game.gameStartTime, players };
 }

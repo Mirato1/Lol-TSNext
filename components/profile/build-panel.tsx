@@ -145,9 +145,9 @@ function Runes({ player, runeTrees }: { player: PlayerLine; runeTrees: RuneTree[
 			<TreeColumn tree={primary} slots={primary.slots} picked={page.primary} keystoneRow />
 			<div className='grid content-start gap-5'>
 				<TreeColumn tree={secondary} slots={secondary.slots.slice(1)} picked={page.sub} />
-				<div className='grid gap-2'>
+				<div className='grid w-[10.5rem] gap-2 px-3'>
 					{SHARD_ROWS.map((row, i) => (
-						<div key={i} className='flex gap-2'>
+						<div key={i} className='flex justify-around'>
 							{row.map((id) => {
 								const shard = STAT_SHARDS[id];
 								const active = page.shards[i] === id;
@@ -187,7 +187,7 @@ function TreeColumn({
 	keystoneRow?: boolean;
 }) {
 	return (
-		<div>
+		<div className='w-[10.5rem]'>
 			<p className='mb-3 flex items-center gap-2 text-sm font-bold'>
 				<GameIcon src={runeIcon(tree.icon)} alt='' className='size-5 bg-transparent' />
 				{tree.name}
@@ -196,7 +196,7 @@ function TreeColumn({
 				{slots.map((slot, i) => {
 					const big = keystoneRow && i === 0;
 					return (
-						<div key={i} className='flex items-center gap-2'>
+						<div key={i} className='flex items-center justify-around'>
 							{slot.map((rune) => {
 								const active = picked.includes(rune.id);
 								return (
@@ -209,7 +209,7 @@ function TreeColumn({
 											<GameIcon
 												src={runeIcon(rune.icon)}
 												alt={active ? rune.name : ''}
-												className={`rounded-full bg-black/40 ${big ? 'size-11' : 'size-8'}`}
+												className={`rounded-full bg-black/40 ${big ? 'size-9' : 'size-8'}`}
 											/>
 										</span>
 									</Tooltip>

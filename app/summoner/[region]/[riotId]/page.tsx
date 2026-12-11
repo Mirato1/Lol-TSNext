@@ -1,26 +1,47 @@
 import type { Metadata } from 'next';
-import Image from 'next/image';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
 import { Ambient } from '@/components/ambient';
 import { GameIcon } from '@/components/game-icon';
+import { HeroScene } from '@/components/home/hero-scene';
 import { RememberVisit } from '@/components/home/recent-searches';
 import { LiveBadge } from '@/components/live-badge';
+import { AnalysisPanel } from '@/components/profile/analysis-panel';
+import { LivePanel } from '@/components/profile/live-panel';
 import { MasteryGrid } from '@/components/profile/mastery-grid';
 import { MatchHistory } from '@/components/profile/match-history';
+import { ChampionStats, PlayedWith, ProfileStore } from '@/components/profile/profile-store';
 import { RankCard } from '@/components/profile/rank-card';
 import { RefreshButton } from '@/components/profile/refresh-button';
 import { HistorySkeleton, ProfileSkeleton } from '@/components/profile/skeletons';
 import { StateMessage } from '@/components/profile/state-message';
+import { analyze } from '@/lib/analysis';
 import { championIcon, championSplash, profileIcon } from '@/lib/assets';
 import { formatCompact } from '@/lib/format';
 import { QUEUE_FILTERS, resolveQueueFilter } from '@/lib/queues';
 import { REGIONS, isRegion, parseRiotId, profileHref, type RegionId } from '@/lib/regions';
-import { getAccount, getAllMasteries, getMatchPage, getOverview, type PlayerOverview } from '@/lib/riot/api';
+import {
+	getAccount,
+	getAllMasteries,
+	getAnalysisMatches,
+	getLiveDetail,
+	getMatchPage,
+	getOverview,
+	type PlayerOverview,
+} from '@/lib/riot/api';
 import { describeRiotError } from '@/lib/riot/client';
 import { getRuneTrees, getVersion } from '@/lib/riot/ddragon';
 import type { MasteryInfo, MatchPage, RiotAccount } from '@/lib/riot/types';
+
+const VIEWS = {
+	partidas: 'Partidas',
+	analisis: 'Análisis',
+	maestria: 'Maestría',
+	'en-vivo': 'En vivo',
+} as const;
+
+type View = keyof typeof VIEWS;
 
 interface PageProps {
 	params: Promise<{ region: string; riotId: string }>;
@@ -47,11 +68,12 @@ export default async function SummonerPage({ params, searchParams }: PageProps) 
 	const [{ region, riotId }, { cola, vista }] = await Promise.all([params, searchParams]);
 	const target = resolveParams(region, riotId);
 	if (!target) notFound();
+	const view: View = vista && vista in VIEWS ? (vista as View) : 'partidas';
 
 	return (
 		<main>
 			<Suspense fallback={<ProfileSkeleton />}>
-				<Profile region={target.region} gameName={target.gameName} tagLine={target.tagLine} filterId={cola} view={vista === 'maestria' ? 'mastery' : 'matches'} />
+				<Profile region={target.region} gameName={target.gameName} tagLine={target.tagLine} filterId={cola} view={view} />
 			</Suspense>
 		</main>
 	);
@@ -62,7 +84,7 @@ interface ProfileProps {
 	gameName: string;
 	tagLine: string;
 	filterId: string | undefined;
-	view: 'matches' | 'mastery';
+	view: View;
 }
 
 async function Profile({ region, gameName, tagLine, filterId, view }: ProfileProps) {
@@ -90,41 +112,44 @@ async function Profile({ region, gameName, tagLine, filterId, view }: ProfilePro
 	const href = profileHref(region, account.gameName, account.tagLine);
 	const { summoner, live, ranks, masteries } = overview;
 	const main = masteries[0]?.champion ?? 'Aatrox';
+	// La pestaña "En vivo" solo existe mientras el jugador esta en partida.
+	const tabs = (Object.keys(VIEWS) as View[]).filter((id) => id !== 'en-vivo' || live !== null);
 
 	return (
-		<>
+		<ProfileStore>
 			<RememberVisit region={region} gameName={account.gameName} tagLine={account.tagLine} />
 			{/* El color de toda la pagina sale del campeon principal del jugador. */}
 			<Ambient champion={main} />
 
 			<header className='relative isolate overflow-hidden'>
-				<div
-					aria-hidden
-					className='absolute inset-y-0 right-0 -z-10 w-full opacity-40 [mask-image:linear-gradient(to_right,transparent,black_80%)] md:w-[58%] md:opacity-90 md:[mask-image:linear-gradient(to_right,transparent,black_60%),linear-gradient(to_bottom,black_55%,transparent)] md:[mask-composite:intersect]'
-				>
-					<Image src={championSplash(main)} alt='' fill priority sizes='(min-width: 768px) 58vw, 100vw' className='object-cover object-[50%_18%]' />
+				{/* Mismo shader que el home: el arte del campeon principal se revela quemandose y reacciona al mouse. */}
+				<div className='absolute inset-0 -z-10'>
+					<HeroScene src={championSplash(main)} variant='banner' />
 				</div>
-				<div className='mx-auto flex max-w-[1400px] items-center gap-5 px-4 py-10 sm:gap-6 sm:px-6 sm:py-12'>
+				<div className='mx-auto flex min-h-[17rem] max-w-[1400px] items-center gap-5 px-4 py-10 sm:min-h-[20rem] sm:gap-6 sm:px-6'>
 					<div className='rise relative shrink-0'>
 						<GameIcon
 							src={profileIcon(version, summoner.profileIconId)}
 							alt=''
 							eager
-							className='size-20 rounded-lg ring-1 ring-line-strong sm:size-24'
+							className='size-20 rounded-lg ring-1 ring-line-strong sm:size-28'
 						/>
 						<span className='absolute -bottom-2 left-1/2 -translate-x-1/2 rounded-full border border-line-strong bg-bg px-2 text-xs leading-5 font-bold tabular-nums'>
 							{summoner.summonerLevel}
 						</span>
 					</div>
 					<div className='min-w-0'>
-						<h1 style={{ '--i': 1 } as React.CSSProperties} className='rise display text-[clamp(2.5rem,7vw,5rem)] font-black'>
+						<p style={{ '--i': 1 } as React.CSSProperties} className='rise kicker flex items-center gap-2'>
+							<span className='rounded bg-fg/10 px-1.5 py-0.5 text-fg'>{REGIONS[region].label}</span>
+							{masteries[0] && <span>Main {masteries[0].name}</span>}
+						</p>
+						<h1 style={{ '--i': 2 } as React.CSSProperties} className='rise display mt-2 text-[clamp(2.5rem,7vw,5.25rem)] font-black'>
 							{account.gameName}
-							<span className='ml-2 font-sans text-[0.32em] font-semibold tracking-normal text-muted'>#{account.tagLine}</span>
+							<span className='ml-2 text-[0.32em] font-semibold tracking-normal text-muted'>#{account.tagLine}</span>
 						</h1>
-						<div style={{ '--i': 2 } as React.CSSProperties} className='rise mt-3 flex flex-wrap items-center gap-3'>
-							<span className='rounded-full border border-line-strong px-2.5 py-1 text-xs font-semibold'>{REGIONS[region].label}</span>
-							{live && <LiveBadge live={live} />}
+						<div style={{ '--i': 3 } as React.CSSProperties} className='rise mt-4 flex flex-wrap items-center gap-3'>
 							<RefreshButton puuid={account.puuid} />
+							{live && <LiveBadge live={live} />}
 						</div>
 					</div>
 				</div>
@@ -135,81 +160,99 @@ async function Profile({ region, gameName, tagLine, filterId, view }: ProfilePro
 					<RankCard title='Solo/Duo' rank={ranks?.solo ?? null} unavailable={ranks === null} />
 					<RankCard title='Flex' rank={ranks?.flex ?? null} unavailable={ranks === null} />
 					{masteries.length > 0 && (
-						<section className='panel p-4 sm:col-span-2 xl:col-span-1'>
+						<section className='panel p-4'>
 							<div className='flex items-center justify-between'>
 								<h2 className='kicker'>Maestría</h2>
 								<Link href={`${href}?vista=maestria`} scroll={false} className='text-xs font-semibold text-accent-hi hover:underline'>
 									Ver todas
 								</Link>
 							</div>
-							<ul className='mt-3 grid gap-2.5 sm:grid-cols-2 xl:grid-cols-1'>
+							<ul className='mt-3 grid gap-2.5'>
 								{masteries.map((mastery) => (
 									<li key={mastery.champion} className='flex items-center gap-3'>
-										<GameIcon src={championIcon(version, mastery.champion)} alt='' className='size-10 rounded-md' />
+										<GameIcon src={championIcon(version, mastery.champion)} alt='' className='size-9 rounded-md' />
 										<div className='min-w-0 flex-1'>
-											<p className='truncate leading-tight font-semibold'>{mastery.name}</p>
+											<p className='truncate text-sm leading-tight font-semibold'>{mastery.name}</p>
 											<p className='text-xs text-muted'>Nivel {mastery.level}</p>
 										</div>
-										<p className='font-bold tabular-nums'>{formatCompact(mastery.points)}</p>
+										<p className='text-sm font-bold tabular-nums'>{formatCompact(mastery.points)}</p>
 									</li>
 								))}
 							</ul>
 						</section>
 					)}
+					{view === 'partidas' && (
+						<>
+							<ChampionStats version={version} />
+							<PlayedWith region={region} />
+						</>
+					)}
 				</aside>
 
 				<section className='min-w-0'>
-					<nav aria-label='Sección del perfil' className='mb-3 flex gap-6 border-b border-line'>
-						{[
-							{ id: 'matches', label: 'Partidas', to: href },
-							{ id: 'mastery', label: 'Maestría', to: `${href}?vista=maestria` },
-						].map((tab) => (
+					<nav aria-label='Sección del perfil' className='mb-3 flex gap-6 overflow-x-auto border-b border-line'>
+						{tabs.map((id) => (
 							<Link
-								key={tab.id}
-								href={tab.to}
+								key={id}
+								href={id === 'partidas' ? href : `${href}?vista=${id}`}
 								scroll={false}
-								aria-current={view === tab.id ? 'page' : undefined}
-								className={`relative pb-2.5 text-sm font-bold tracking-wide uppercase transition-colors ${
-									view === tab.id ? 'text-fg' : 'text-muted hover:text-fg'
+								aria-current={view === id ? 'page' : undefined}
+								className={`relative flex items-center gap-2 pb-2.5 text-sm font-bold tracking-wide whitespace-nowrap uppercase transition-colors ${
+									view === id ? 'text-fg' : 'text-muted hover:text-fg'
 								}`}
 							>
-								{tab.label}
-								{view === tab.id && <span aria-hidden className='absolute inset-x-0 -bottom-px h-px bg-accent-hi shadow-[0_0_10px_1px_var(--accent)]' />}
+								{id === 'en-vivo' && <span className='size-2 rounded-full bg-accent-hi' />}
+								{VIEWS[id]}
+								{view === id && (
+									<span aria-hidden className='absolute inset-x-0 -bottom-px h-px bg-accent-hi shadow-[0_0_10px_1px_var(--accent)]' />
+								)}
 							</Link>
 						))}
 					</nav>
-					{view === 'mastery' ? (
+
+					{view === 'maestria' && (
 						<Suspense fallback={<HistorySkeleton />}>
 							<Mastery region={region} puuid={account.puuid} version={version} />
 						</Suspense>
-					) : (
+					)}
+					{view === 'analisis' && (
+						<Suspense fallback={<HistorySkeleton />}>
+							<Analysis region={region} puuid={account.puuid} />
+						</Suspense>
+					)}
+					{view === 'en-vivo' && (
+						<Suspense fallback={<HistorySkeleton />}>
+							<Live region={region} puuid={account.puuid} version={version} />
+						</Suspense>
+					)}
+					{view === 'partidas' && (
 						<>
-					<nav aria-label='Filtrar por cola' className='mb-3 flex gap-1 overflow-x-auto'>
-						{QUEUE_FILTERS.map((option) => {
-							const active = option.id === filter.id;
-							return (
-								<Link
-									key={option.id}
-									href={option.id === 'all' ? href : `${href}?cola=${option.id}`}
-									scroll={false}
-									aria-current={active ? 'page' : undefined}
-									className={`rounded-full px-4 py-1.5 text-sm font-semibold whitespace-nowrap transition-colors ${
-										active ? 'bg-fg text-bg' : 'text-muted hover:bg-fg/10 hover:text-fg'
-									}`}
-								>
-									{option.label}
-								</Link>
-							);
-						})}
-					</nav>
-					<Suspense key={filter.id} fallback={<HistorySkeleton />}>
-						<History region={region} puuid={account.puuid} version={version} queue={filter.queue} />
-					</Suspense>
+							<nav aria-label='Filtrar por cola' className='mb-3 flex gap-1 overflow-x-auto'>
+								{QUEUE_FILTERS.map((option) => {
+									const active = option.id === filter.id;
+									return (
+										<Link
+											key={option.id}
+											href={option.id === 'all' ? href : `${href}?cola=${option.id}`}
+											scroll={false}
+											aria-current={active ? 'page' : undefined}
+											className={`rounded-full px-4 py-1.5 text-sm font-semibold whitespace-nowrap transition-colors ${
+												active ? 'bg-fg text-bg' : 'text-muted hover:bg-fg/10 hover:text-fg'
+											}`}
+										>
+											{option.label}
+										</Link>
+									);
+								})}
+							</nav>
+							<Suspense key={filter.id} fallback={<HistorySkeleton />}>
+								<History region={region} puuid={account.puuid} version={version} queue={filter.queue} />
+							</Suspense>
 						</>
 					)}
 				</section>
 			</div>
-		</>
+		</ProfileStore>
 	);
 }
 
@@ -246,4 +289,24 @@ async function Mastery({ region, puuid, version }: { region: RegionId; puuid: st
 	}
 	if (masteries.length === 0) return <StateMessage title='Sin maestría' detail='Este jugador todavía no tiene puntos de maestría.' />;
 	return <MasteryGrid masteries={masteries} version={version} />;
+}
+
+async function Analysis({ region, puuid }: { region: RegionId; puuid: string }) {
+	try {
+		const { matches, basis } = await getAnalysisMatches(region, puuid);
+		const analysis = analyze(matches);
+		if (analysis.aspects.length < 3) {
+			return <StateMessage title='Pocas partidas' detail='Hacen falta al menos cinco partidas recientes para armar el análisis.' />;
+		}
+		return <AnalysisPanel analysis={analysis} basis={basis} />;
+	} catch (error) {
+		const { title, detail } = describeRiotError(error);
+		return <StateMessage title={title} detail={detail} />;
+	}
+}
+
+async function Live({ region, puuid, version }: { region: RegionId; puuid: string; version: string }) {
+	const live = await getLiveDetail(region, puuid);
+	if (!live) return <StateMessage title='Sin partida en curso' detail='La partida terminó o Riot todavía no la publica. Probá actualizar.' />;
+	return <LivePanel live={live} region={region} version={version} puuid={puuid} />;
 }

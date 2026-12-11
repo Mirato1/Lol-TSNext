@@ -26,6 +26,9 @@ uniform vec3 uBg;
 uniform float uImgAspect;
 uniform float uTime;
 uniform float uReveal;
+uniform float uZoom;
+uniform float uShift;
+uniform float uLift;
 varying vec2 vUv;
 
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -46,10 +49,10 @@ void main() {
 
 	// Encaje tipo "cover", con algo de zoom para que el paralaje tenga margen.
 	vec2 scale = aspect > uImgAspect ? vec2(1.0, uImgAspect / aspect) : vec2(aspect / uImgAspect, 1.0);
-	vec2 uv = (vUv - 0.5) * scale / 1.1 + 0.5;
+	vec2 uv = (vUv - 0.5) * scale / uZoom + 0.5;
 	// En pantallas anchas el personaje se corre a la derecha; el titular va a la izquierda.
-	uv.x -= mix(-0.1, 0.09, wide);
-	uv.y += 0.02;
+	uv.x -= mix(-0.1, uShift, wide);
+	uv.y += uLift;
 
 	float lum = dot(texture2D(uTex, uv).rgb, vec3(0.299, 0.587, 0.114));
 
@@ -120,10 +123,13 @@ void main() {
 	gl_FragColor = vec4(color, glow * flicker * sin(vLife * 3.14159) * uReveal);
 }`;
 
-const EMBER_COUNT = 380;
-const REVEAL_SECONDS = 2.6;
+/* hero: pantalla completa del home. banner: franja ancha y baja del perfil, encuadrada en la cara del campeon. */
+const VARIANTS = {
+	hero: { embers: 380, reveal: 2.6, zoom: 1.1, shift: 0.09, lift: 0.02 },
+	banner: { embers: 140, reveal: 1.6, zoom: 1.04, shift: 0.02, lift: 0.15 },
+} as const;
 
-export function HeroScene({ src }: { src: string }) {
+export function HeroScene({ src, variant = 'hero' }: { src: string; variant?: keyof typeof VARIANTS }) {
 	const canvasRef = useRef<HTMLCanvasElement>(null);
 	const [ready, setReady] = useState(false);
 
@@ -132,6 +138,9 @@ export function HeroScene({ src }: { src: string }) {
 		if (!canvas) return;
 		let disposed = false;
 		let cleanup = () => {};
+		const settings = VARIANTS[variant];
+		const EMBER_COUNT = settings.embers;
+		const REVEAL_SECONDS = settings.reveal;
 
 		void import('three').then((THREE) => {
 			if (disposed) return;
@@ -163,6 +172,9 @@ export function HeroScene({ src }: { src: string }) {
 					uRes: { value: new THREE.Vector2(1, 1) },
 					uImgAspect: { value: 1.69 },
 					uBg: { value: new THREE.Color('#09080a') },
+					uZoom: { value: settings.zoom },
+					uShift: { value: settings.shift },
+					uLift: { value: settings.lift },
 				},
 			});
 			const quadGeometry = new THREE.PlaneGeometry(2, 2);
@@ -263,7 +275,7 @@ export function HeroScene({ src }: { src: string }) {
 			disposed = true;
 			cleanup();
 		};
-	}, [src]);
+	}, [src, variant]);
 
 	return (
 		<canvas

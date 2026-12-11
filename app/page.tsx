@@ -1,13 +1,12 @@
-import Image from 'next/image';
 import { Ambient } from '@/components/ambient';
 import { AccountCard } from '@/components/home/account-card';
 import { HeroScene } from '@/components/home/hero-scene';
+import { MainsShowcase, type MainChampion } from '@/components/home/mains-showcase';
 import { RecentSearches } from '@/components/home/recent-searches';
 import { ResultsMarquee, type MarqueeEntry } from '@/components/home/results-marquee';
 import { SearchForm } from '@/components/search-form';
 import { MY_ACCOUNTS, type TrackedAccount } from '@/lib/accounts';
 import { championSplash } from '@/lib/assets';
-import { formatCompact } from '@/lib/format';
 import { getAccount, getMatchPage, getOverview, type PlayerOverview } from '@/lib/riot/api';
 import { getVersion } from '@/lib/riot/ddragon';
 import type { MatchSummary } from '@/lib/riot/types';
@@ -40,21 +39,14 @@ export default async function Home() {
 	const [version, accounts] = await Promise.all([getVersion(), Promise.all(MY_ACCOUNTS.map(loadAccount))]);
 
 	// Campeones con mas maestria entre todas las cuentas, sin repetir.
-	const mains = new Map<string, { name: string; points: number; level: number; owner: string }>();
+	const mains = new Map<string, MainChampion>();
 	accounts.forEach(({ overview }, i) => {
 		for (const mastery of overview?.masteries ?? []) {
 			const known = mains.get(mastery.champion);
-			if (!known || known.points < mastery.points) {
-				mains.set(mastery.champion, {
-					name: mastery.name,
-					points: mastery.points,
-					level: mastery.level,
-					owner: MY_ACCOUNTS[i]?.gameName ?? '',
-				});
-			}
+			if (!known || known.points < mastery.points) mains.set(mastery.champion, { ...mastery, owner: MY_ACCOUNTS[i]?.gameName ?? '' });
 		}
 	});
-	const mainList = [...mains.entries()].sort((a, b) => b[1].points - a[1].points).slice(0, 6);
+	const mainList = [...mains.values()].sort((a, b) => b.points - a.points).slice(0, 6);
 
 	// Ultimas partidas de todas las cuentas, de la mas nueva a la mas vieja.
 	const recent: MarqueeEntry[] = accounts
@@ -104,33 +96,8 @@ export default async function Home() {
 			{mainList.length > 0 && (
 				<section className='mx-auto max-w-[1400px] px-4 py-20 sm:px-6 lg:py-28'>
 					<h2 className='display text-4xl font-black sm:text-6xl'>Los que más juego</h2>
-					<p className='mt-3 max-w-[60ch] text-muted'>Mis campeones con más puntos de maestría entre las dos cuentas.</p>
-
-					{/* Tiras que se abren al pasar el mouse y muestran el arte completo. */}
-					<ul className='mt-10 flex snap-x gap-2.5 overflow-x-auto pb-2 lg:h-[32rem] lg:overflow-visible lg:pb-0'>
-						{mainList.map(([champion, info]) => (
-							<li
-								key={champion}
-								className='group relative h-96 w-60 shrink-0 snap-start overflow-hidden rounded-lg border border-line transition-[flex-grow,border-color] duration-700 ease-out-expo lg:h-auto lg:w-auto lg:flex-1 lg:shrink lg:hover:flex-[3.4] lg:hover:border-accent/60'
-							>
-								<Image
-									src={championSplash(champion)}
-									alt={info.name}
-									fill
-									sizes='(min-width: 1024px) 45vw, 15rem'
-									className='object-cover object-[60%_15%] transition-[filter,scale] duration-700 ease-out-expo lg:brightness-[0.55] lg:saturate-[0.6] lg:group-hover:scale-105 lg:group-hover:brightness-100 lg:group-hover:saturate-100'
-								/>
-								<div aria-hidden className='absolute inset-0 bg-gradient-to-t from-bg via-bg/10 to-transparent' />
-								<div className='absolute inset-x-0 bottom-0 p-5'>
-									<p className='display text-3xl font-black whitespace-nowrap'>{info.name}</p>
-									<p className='mt-2 text-sm whitespace-nowrap text-fg/75'>
-										<span className='font-bold text-ember'>{formatCompact(info.points)}</span> pts · Nivel {info.level} ·{' '}
-										{info.owner}
-									</p>
-								</div>
-							</li>
-						))}
-					</ul>
+					<p className='mt-3 mb-8 max-w-[60ch] text-muted'>Mis campeones con más puntos de maestría entre las dos cuentas.</p>
+					<MainsShowcase mains={mainList} version={version} />
 				</section>
 			)}
 		</main>

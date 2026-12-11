@@ -3,7 +3,7 @@
 import { CaretDownIcon, CircleNotchIcon } from '@phosphor-icons/react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import Link from 'next/link';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { championIcon, positionIcon, runeIcon, spellIcon } from '@/lib/assets';
 import { csPerMinute, formatDuration, kdaRatio, multikillLabel, timeAgo } from '@/lib/format';
 import { profileHref, type RegionId } from '@/lib/regions';
@@ -11,6 +11,7 @@ import type { MatchPage, MatchSummary, PlayerLine, RuneTree } from '@/lib/riot/t
 import { GameIcon } from '../game-icon';
 import { ItemIcon } from '../item-icon';
 import { MatchDetail } from './match-detail';
+import { useProfileMatches } from './profile-store';
 import { StateMessage } from './state-message';
 
 interface MatchHistoryProps {
@@ -28,6 +29,14 @@ export function MatchHistory({ region, puuid, version, queue, initial, runeTrees
 	const [nextStart, setNextStart] = useState(initial.nextStart);
 	const [loading, setLoading] = useState(false);
 	const [error, setError] = useState<string | null>(null);
+	const [champion, setChampion] = useState<string | null>(null);
+	const { setMatches: share } = useProfileMatches();
+
+	// La columna lateral arma sus resumenes con estas mismas partidas.
+	useEffect(() => share(matches), [matches, share]);
+
+	const champions = [...new Set(matches.map((m) => m.me.champion))];
+	const shown = champion ? matches.filter((m) => m.me.champion === champion) : matches;
 
 	async function loadMore() {
 		if (nextStart === null || loading) return;
@@ -58,8 +67,37 @@ export function MatchHistory({ region, puuid, version, queue, initial, runeTrees
 
 	return (
 		<div className='grid grid-cols-1 gap-2'>
-			<Summary matches={matches} region={region} version={version} />
-			{groupByDay(matches).map((day) => {
+			<Summary matches={shown} version={version} />
+			{champions.length > 1 && (
+				<div role='group' aria-label='Filtrar por campeón' className='flex items-center gap-1.5 overflow-x-auto py-1'>
+					<button
+						type='button'
+						aria-pressed={champion === null}
+						onClick={() => setChampion(null)}
+						className={`rounded-full px-3 py-1 text-xs font-semibold transition-colors ${
+							champion === null ? 'bg-fg text-bg' : 'text-muted hover:bg-fg/10 hover:text-fg'
+						}`}
+					>
+						Todos
+					</button>
+					{champions.map((id) => (
+						<button
+							key={id}
+							type='button'
+							aria-pressed={champion === id}
+							aria-label={`Solo partidas con ${id}`}
+							title={id}
+							onClick={() => setChampion(champion === id ? null : id)}
+							className={`shrink-0 rounded-md p-0.5 ring-2 transition-[opacity,box-shadow] ${
+								champion === id ? 'ring-accent-hi' : 'opacity-60 ring-transparent hover:opacity-100'
+							}`}
+						>
+							<GameIcon src={championIcon(version, id)} alt='' className='size-7 rounded' />
+						</button>
+					))}
+				</div>
+			)}
+			{groupByDay(shown).map((day) => {
 				const played = day.matches.filter((m) => !m.remake);
 				const won = played.filter((m) => m.me.win).length;
 				return (
@@ -126,8 +164,8 @@ const POSITION_NAMES: Record<string, string> = { TOP: 'Top', JUNGLE: 'Jungla', M
 const teamDamage = (match: MatchSummary) =>
 	Math.max(1, match.players.filter((p) => p.teamId === match.me.teamId).reduce((sum, p) => sum + p.damage, 0));
 
-/** Resumen de las partidas cargadas, como en los trackers: record, KDA, rendimiento, roles, campeones y companeros. */
-function Summary({ matches, region, version }: { matches: MatchSummary[]; region: RegionId; version: string }) {
+/** Resumen de las partidas cargadas, como en los trackers: record, KDA, rendimiento, roles y campeones. */
+function Summary({ matches, version }: { matches: MatchSummary[]; version: string }) {
 	const played = matches.filter((m) => !m.remake);
 	const games = Math.max(1, played.length);
 	const wins = played.filter((m) => m.me.win).length;
@@ -145,7 +183,6 @@ function Summary({ matches, region, version }: { matches: MatchSummary[]; region
 	];
 
 	const byChampion = new Map<string, { games: number; wins: number; k: number; d: number; a: number }>();
-	const byMate = new Map<string, { player: PlayerLine; games: number; wins: number }>();
 	const byPosition = new Map<string, number>();
 	for (const m of played) {
 		const champ = byChampion.get(m.me.champion) ?? { games: 0, wins: 0, k: 0, d: 0, a: 0 };
@@ -157,14 +194,8 @@ function Summary({ matches, region, version }: { matches: MatchSummary[]; region
 			a: champ.a + m.me.assists,
 		});
 		if (m.me.position) byPosition.set(m.me.position, (byPosition.get(m.me.position) ?? 0) + 1);
-		for (const p of m.players) {
-			if (p.teamId !== m.me.teamId || p.puuid === m.me.puuid || !p.name) continue;
-			const mate = byMate.get(p.puuid) ?? { player: p, games: 0, wins: 0 };
-			byMate.set(p.puuid, { player: p, games: mate.games + 1, wins: mate.wins + Number(m.me.win) });
-		}
 	}
 	const champions = [...byChampion.entries()].sort((a, b) => b[1].games - a[1].games).slice(0, 3);
-	const mates = [...byMate.values()].filter((mate) => mate.games >= 2).sort((a, b) => b.games - a.games).slice(0, 4);
 	const positionGames = [...byPosition.values()].reduce((a, b) => a + b, 0);
 
 	// Anillo de winrate: circunferencia de r=26.
@@ -243,26 +274,25 @@ function Summary({ matches, region, version }: { matches: MatchSummary[]; region
 				)}
 			</div>
 
-			{mates.length > 0 && (
-				<div className='flex flex-wrap items-center gap-2 border-t border-line pt-3 lg:col-span-3'>
-					<span className='kicker mr-1'>Jugó con</span>
-					{mates.map(({ player, games: together, wins: won }) => (
-						<Link
-							key={player.puuid}
-							href={profileHref(region, player.name, player.tag)}
-							prefetch={false}
-							className='rounded-full border border-line px-2.5 py-0.5 text-xs transition-colors hover:border-accent-hi/60 hover:text-accent-hi'
-						>
-							<span className='font-semibold'>{player.name}</span>
-							<span className='ml-1.5 text-muted tabular-nums'>
-								{won}V {together - won}D
-							</span>
-						</Link>
-					))}
-				</div>
-			)}
 		</div>
 	);
+}
+
+/** Etiquetas de desempeño: en que fue el mejor (o el peor) de los diez jugadores. */
+function performanceTags(match: MatchSummary): { label: string; good: boolean }[] {
+	if (match.remake) return [];
+	const { me, players } = match;
+	const tops = (pick: (p: PlayerLine) => number) => players.every((p) => pick(p) <= pick(me)) && pick(me) > 0;
+	const tags: { label: string; good: boolean }[] = [];
+	if (tops((p) => p.damage)) tags.push({ label: 'Más daño', good: true });
+	if (tops((p) => p.cs) && me.position !== 'UTILITY') tags.push({ label: 'Mejor farmeo', good: true });
+	if (tops((p) => p.vision)) tags.push({ label: 'Mejor visión', good: true });
+	if (tops((p) => p.gold)) tags.push({ label: 'Más oro', good: true });
+	if (me.deaths === 0) tags.push({ label: 'Sin muertes', good: true });
+	if (me.kp >= 0.75) tags.push({ label: 'KP alto', good: true });
+	if (me.deaths >= 8 && players.every((p) => p.deaths <= me.deaths)) tags.push({ label: 'Más muertes', good: false });
+	if (me.kp > 0 && me.kp < 0.3) tags.push({ label: 'Poca participación', good: false });
+	return tags.slice(0, 3);
 }
 
 interface MatchCardProps {
@@ -296,8 +326,10 @@ function MatchCard({ match, region, version, runeTrees, index }: MatchCardProps)
 	const tone = TONES[match.remake ? 'remake' : me.win ? 'win' : 'loss'];
 	const multikill = multikillLabel(match.multikill);
 	const teams = [...new Set(match.players.map((p) => p.teamId))];
+	// Como en OP.GG: MVP es el mejor del equipo ganador y ACE el mejor del perdedor.
 	const bestOfTeam = match.players.filter((p) => p.teamId === me.teamId).every((p) => p.place >= me.place);
-	const standing = me.place === 1 ? 'MVP' : !me.win && bestOfTeam ? 'ACE' : `${me.place}º`;
+	const standing = bestOfTeam ? (me.win ? 'MVP' : 'ACE') : `${me.place}º`;
+	const tags = performanceTags(match);
 	const damageShare = Math.round((me.damage / teamDamage(match)) * 100);
 
 	return (
@@ -379,6 +411,14 @@ function MatchCard({ match, region, version, runeTrees, index }: MatchCardProps)
 							)}
 							{multikill && <li className='rounded bg-accent px-1.5 text-white'>{multikill}</li>}
 							{me.firstBlood && <li className='rounded bg-fg/10 px-1.5 text-fg/80'>Primera sangre</li>}
+							{tags.map((tag) => (
+								<li
+									key={tag.label}
+									className={`rounded border px-1.5 font-semibold ${tag.good ? 'border-win/40 text-win' : 'border-loss/50 text-loss'}`}
+								>
+									{tag.label}
+								</li>
+							))}
 						</ul>
 					</div>
 
