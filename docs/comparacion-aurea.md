@@ -10,6 +10,8 @@ Estados usados en las tablas:
 - **Falta (datos)**: no existe y necesita guardar datos propios, que hoy no hacemos.
 - **No aplica**: depende de ser una red social o de tener una base global de jugadores.
 
+> **Nota:** las tablas de abajo son la foto del 10 de diciembre. Lo que se resolvió después está en [Actualización](#actualización), al final.
+
 ## Resumen
 
 - El historial ya está al nivel de Aurea en casi todo: agrupado por día, puesto y MVP, etiquetas, resumen, campeones recientes y "Jugó con".
@@ -123,3 +125,22 @@ Con eso se habilitan, en orden de valor: LP por día en el encabezado, "últimos
 5. Calendario de 12 semanas.
 6. Frase generada del jugador y variación contra el período anterior.
 7. Almacenamiento y fotos de LP, y después todo lo que depende de eso.
+
+## Actualización
+
+Estado al cierre de la tanda de trabajo posterior a esta revisión. Los puntos están en el mismo orden que "Orden sugerido".
+
+| Punto | Estado | Cómo quedó |
+|---|---|---|
+| Rival de línea, DPM y estadísticas de soporte | Hecho | Ícono "VS" junto al campeón, DPM con el % del equipo, y visión en lugar de CS para soportes |
+| WR y KDA en el encabezado del día | Hecho | Además muestra el LP del día cuando hay historial |
+| Filtro por línea | Hecho | En la barra única de filtros, junto a cola y campeón |
+| Etiquetas contra el rival de línea | Hecho | Chip compacto "vs +4.2k" con la diferencia de oro al final de la partida |
+| Calendario de 12 semanas | Hecho | Últimas 40 partidas de todas las colas; los días anteriores se completan con las clasificatorias del historial del bot |
+| Nota de 0 a 100 por partida | Hecho | Nota de 1 a 99 relativa al lobby (50 es el promedio de los diez), junto al puesto |
+| Almacenamiento y fotos de LP | Hecho de otra forma | No se agregó almacenamiento propio: se reutiliza `lp_history` de niki-bot por `/internal/lp-history` |
+| LP por partida, por día, 7 días, pico y gráfico | Hecho | Solo para jugadores que el bot sigue, y desde que los sigue |
+| Frase generada y variación contra el período anterior | Pendiente | Sin prioridad: la pestaña Análisis cubre esa necesidad |
+| LP ganado por campeón | Pendiente | Se puede calcular ahora que hay LP por partida |
+
+Además se sumó lo que no estaba en la comparación: tabla de jugadores seguidos por el bot en el home y botón para que el bot empiece a seguir a un jugador desde su perfil.
