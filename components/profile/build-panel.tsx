@@ -65,7 +65,7 @@ export function BuildPanel({ match, region, runeTrees, version }: BuildPanelProp
 				</p>
 			</div>
 
-			<div className='grid gap-x-10 gap-y-6 xl:grid-cols-[auto_minmax(0,1fr)]'>
+			<div className='grid gap-x-10 gap-y-6 xl:grid-cols-[auto_minmax(0,1fr)] xl:gap-x-8'>
 				<Section title='Runas'>
 					<Runes player={player} runeTrees={runeTrees} />
 				</Section>
@@ -141,11 +141,11 @@ function Runes({ player, runeTrees }: { player: PlayerLine; runeTrees: RuneTree[
 	if (!page || !primary || !secondary) return <p className='text-sm text-muted'>Sin runas registradas en esta partida.</p>;
 
 	return (
-		<div className='flex flex-wrap gap-x-8 gap-y-5'>
+		<div className='flex flex-wrap gap-x-6 gap-y-6'>
 			<TreeColumn tree={primary} slots={primary.slots} picked={page.primary} keystoneRow />
-			<div className='grid content-start gap-5'>
+			<div className='grid content-start gap-6'>
 				<TreeColumn tree={secondary} slots={secondary.slots.slice(1)} picked={page.sub} />
-				<div className='grid w-[10.5rem] gap-2 px-3'>
+				<div className='grid w-[11.5rem] gap-3 px-4'>
 					{SHARD_ROWS.map((row, i) => (
 						<div key={i} className='flex justify-around'>
 							{row.map((id) => {
@@ -154,14 +154,14 @@ function Runes({ player, runeTrees }: { player: PlayerLine; runeTrees: RuneTree[
 								return (
 									<Tooltip key={id} content={<RuneTip name={shard?.name ?? 'Fragmento'} />}>
 										<span
-											className={`grid size-6 place-items-center rounded-full border ${
+											className={`grid size-8 place-items-center rounded-full border ${
 												active ? 'border-ember bg-ember/15' : 'border-line opacity-30 grayscale'
 											}`}
 										>
 											<GameIcon
 												src={shard ? runeIcon(shard.icon) : null}
 												alt={active ? (shard?.name ?? '') : ''}
-												className='size-4 rounded-full bg-transparent'
+												className='size-5 rounded-full bg-transparent'
 											/>
 										</span>
 									</Tooltip>
@@ -187,12 +187,12 @@ function TreeColumn({
 	keystoneRow?: boolean;
 }) {
 	return (
-		<div className='w-[10.5rem]'>
-			<p className='mb-3 flex items-center gap-2 text-sm font-bold'>
+		<div className='w-[11.5rem]'>
+			<p className='mb-4 flex items-center gap-2 text-sm font-bold'>
 				<GameIcon src={runeIcon(tree.icon)} alt='' className='size-5 bg-transparent' />
 				{tree.name}
 			</p>
-			<div className='grid gap-2.5'>
+			<div className='grid gap-4'>
 				{slots.map((slot, i) => {
 					const big = keystoneRow && i === 0;
 					return (
@@ -209,7 +209,7 @@ function TreeColumn({
 											<GameIcon
 												src={runeIcon(rune.icon)}
 												alt={active ? rune.name : ''}
-												className={`rounded-full bg-black/40 ${big ? 'size-9' : 'size-8'}`}
+												className={`rounded-full bg-black/40 ${big ? 'size-11' : 'size-10'}`}
 											/>
 										</span>
 									</Tooltip>
@@ -250,11 +250,11 @@ function SkillOrder({ build, version }: { build: BuildInfo; version: string }) {
 	if (build.skills.length === 0) return <p className='text-sm text-muted'>Sin datos de habilidades.</p>;
 	return (
 		<div className='overflow-x-auto'>
-			<div className='grid w-max gap-1'>
+			<div className='grid w-max gap-[3px]'>
 				{SKILL_KEYS.map((key, row) => {
 					const spell = build.spells[row];
 					return (
-						<div key={key} className='flex items-center gap-1'>
+						<div key={key} className='flex items-center gap-[3px]'>
 							<Tooltip content={<RuneTip name={spell ? `${key}: ${spell.name}` : key} />}>
 								<GameIcon src={spell ? spellIcon(version, spell.icon.replace(/\.png$/, '')) : null} alt={spell?.name ?? key} className='size-6 rounded' />
 							</Tooltip>
@@ -262,7 +262,7 @@ function SkillOrder({ build, version }: { build: BuildInfo; version: string }) {
 							{build.skills.map((slot, level) => (
 								<span
 									key={level}
-									className={`grid size-6 place-items-center rounded text-[11px] font-bold tabular-nums ${
+									className={`grid size-[1.375rem] place-items-center rounded text-[10px] font-bold tabular-nums ${
 										slot === row + 1 ? (row === 3 ? 'bg-ember text-bg' : 'bg-accent text-white') : 'bg-fg/[0.05]'
 									}`}
 								>

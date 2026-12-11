@@ -121,12 +121,17 @@ async function Profile({ region, gameName, tagLine, filterId, view }: ProfilePro
 			{/* El color de toda la pagina sale del campeon principal del jugador. */}
 			<Ambient champion={main} />
 
-			<header className='relative isolate overflow-hidden'>
-				{/* Mismo shader que el home: el arte del campeon principal se revela quemandose y reacciona al mouse. */}
-				<div className='absolute inset-0 -z-10'>
+			<header className='relative isolate'>
+				{/*
+				  Mismo shader que el home, con el campeon principal del jugador. El lienzo es mas alto que el
+				  encabezado: sigue por detras de las pestañas y se funde hacia abajo, asi no hay un corte.
+				*/}
+				<div className='pointer-events-none absolute inset-x-0 top-0 -z-10 h-[44rem] [mask-image:linear-gradient(to_bottom,black_42%,transparent)]'>
 					<HeroScene src={championSplash(main)} variant='banner' />
+					{/* Velo para que el texto se lea tambien sobre artes claros. */}
+					<div className='absolute inset-0 bg-[linear-gradient(90deg,rgb(9_8_10/0.55),transparent_55%),linear-gradient(180deg,transparent_30%,rgb(9_8_10/0.5)_62%)]' />
 				</div>
-				<div className='mx-auto flex min-h-[17rem] max-w-[1400px] items-center gap-5 px-4 py-10 sm:min-h-[20rem] sm:gap-6 sm:px-6'>
+				<div className='mx-auto flex min-h-[18rem] max-w-[1400px] items-center gap-5 px-4 py-10 sm:min-h-[23rem] sm:gap-6 sm:px-6'>
 					<div className='rise relative shrink-0'>
 						<GameIcon
 							src={profileIcon(version, summoner.profileIconId)}
@@ -139,13 +144,13 @@ async function Profile({ region, gameName, tagLine, filterId, view }: ProfilePro
 						</span>
 					</div>
 					<div className='min-w-0'>
-						<p style={{ '--i': 1 } as React.CSSProperties} className='rise kicker flex items-center gap-2'>
-							<span className='rounded bg-fg/10 px-1.5 py-0.5 text-fg'>{REGIONS[region].label}</span>
+						<p style={{ '--i': 1 } as React.CSSProperties} className='rise kicker flex items-center gap-2 text-fg/85 [text-shadow:0_1px_8px_rgb(0_0_0/0.9)]'>
+							<span className='rounded bg-bg/70 px-1.5 py-0.5 text-fg'>{REGIONS[region].label}</span>
 							{masteries[0] && <span>Main {masteries[0].name}</span>}
 						</p>
-						<h1 style={{ '--i': 2 } as React.CSSProperties} className='rise display mt-2 text-[clamp(2.5rem,7vw,5.25rem)] font-black'>
+						<h1 style={{ '--i': 2 } as React.CSSProperties} className='rise display mt-2 text-[clamp(2.5rem,7vw,5.25rem)] font-black [text-shadow:0_4px_30px_rgb(0_0_0/0.7)]'>
 							{account.gameName}
-							<span className='ml-2 text-[0.32em] font-semibold tracking-normal text-muted'>#{account.tagLine}</span>
+							<span className='ml-2 text-[0.32em] font-semibold tracking-normal text-fg/75'>#{account.tagLine}</span>
 						</h1>
 						<div style={{ '--i': 3 } as React.CSSProperties} className='rise mt-4 flex flex-wrap items-center gap-3'>
 							<RefreshButton puuid={account.puuid} />
@@ -190,21 +195,21 @@ async function Profile({ region, gameName, tagLine, filterId, view }: ProfilePro
 				</aside>
 
 				<section className='min-w-0'>
-					<nav aria-label='Sección del perfil' className='mb-3 flex gap-6 overflow-x-auto border-b border-line'>
+					<nav aria-label='Sección del perfil' className='panel mb-3 flex gap-6 overflow-x-auto overflow-y-hidden px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden'>
 						{tabs.map((id) => (
 							<Link
 								key={id}
 								href={id === 'partidas' ? href : `${href}?vista=${id}`}
 								scroll={false}
 								aria-current={view === id ? 'page' : undefined}
-								className={`relative flex items-center gap-2 pb-2.5 text-sm font-bold tracking-wide whitespace-nowrap uppercase transition-colors ${
-									view === id ? 'text-fg' : 'text-muted hover:text-fg'
+								className={`relative flex items-center gap-2 py-3 text-sm font-bold tracking-wide whitespace-nowrap uppercase transition-colors ${
+									view === id ? 'text-fg' : 'text-fg/60 hover:text-fg'
 								}`}
 							>
 								{id === 'en-vivo' && <span className='size-2 rounded-full bg-accent-hi' />}
 								{VIEWS[id]}
 								{view === id && (
-									<span aria-hidden className='absolute inset-x-0 -bottom-px h-px bg-accent-hi shadow-[0_0_10px_1px_var(--accent)]' />
+									<span aria-hidden className='absolute inset-x-0 bottom-0 h-0.5 bg-accent-hi' />
 								)}
 							</Link>
 						))}
@@ -227,7 +232,7 @@ async function Profile({ region, gameName, tagLine, filterId, view }: ProfilePro
 					)}
 					{view === 'partidas' && (
 						<>
-							<nav aria-label='Filtrar por cola' className='mb-3 flex gap-1 overflow-x-auto'>
+							<nav aria-label='Filtrar por cola' className='mb-3 flex gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden'>
 								{QUEUE_FILTERS.map((option) => {
 									const active = option.id === filter.id;
 									return (
@@ -236,8 +241,8 @@ async function Profile({ region, gameName, tagLine, filterId, view }: ProfilePro
 											href={option.id === 'all' ? href : `${href}?cola=${option.id}`}
 											scroll={false}
 											aria-current={active ? 'page' : undefined}
-											className={`rounded-full px-4 py-1.5 text-sm font-semibold whitespace-nowrap transition-colors ${
-												active ? 'bg-fg text-bg' : 'text-muted hover:bg-fg/10 hover:text-fg'
+											className={`rounded-full border px-4 py-1.5 text-sm font-semibold whitespace-nowrap transition-colors ${
+												active ? 'border-fg bg-fg text-bg' : 'border-line bg-panel-solid/75 text-fg/75 backdrop-blur-md hover:border-line-strong hover:text-fg'
 											}`}
 										>
 											{option.label}

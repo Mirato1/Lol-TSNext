@@ -98,36 +98,30 @@ export function PlayedWith({ region }: { region: RegionId }) {
 	return (
 		<section className='panel p-4'>
 			<h2 className='kicker'>Jugó con</h2>
-			<table className='mt-3 w-full text-sm'>
-				<thead>
-					<tr className='text-left text-[11px] text-muted'>
-						<th className='pb-1.5 font-medium'>Jugador</th>
-						<th className='pb-1.5 text-center font-medium'>Partidas</th>
-						<th className='pb-1.5 text-center font-medium'>V - D</th>
-						<th className='pb-1.5 text-right font-medium'>WR</th>
-					</tr>
-				</thead>
-				<tbody>
-					{mates.map(({ player, games, wins }) => (
-						<tr key={player.puuid} className='border-t border-line tabular-nums'>
-							<td className='max-w-0 py-1.5 pr-2'>
-								<Link
-									href={profileHref(region, player.name, player.tag)}
-									prefetch={false}
-									className='block truncate font-semibold transition-colors hover:text-accent-hi'
-								>
-									{player.name}
-								</Link>
-							</td>
-							<td className='py-1.5 text-center text-muted'>{games}</td>
-							<td className='py-1.5 text-center'>
-								<span className='text-win'>{wins}</span> - <span className='text-loss'>{games - wins}</span>
-							</td>
-							<td className='py-1.5 text-right font-bold'>{percent(wins, games)}%</td>
-						</tr>
-					))}
-				</tbody>
-			</table>
+			<ul className='mt-3 grid gap-px'>
+				{mates.map(({ player, games, wins }) => {
+					const rate = percent(wins, games);
+					return (
+						<li key={player.puuid}>
+							<Link
+								href={profileHref(region, player.name, player.tag)}
+								prefetch={false}
+								className='group -mx-2 flex items-center gap-3 rounded-md px-2 py-1.5 transition-colors hover:bg-fg/[0.06]'
+							>
+								<span className='min-w-0 flex-1'>
+									<span className='block truncate text-sm leading-tight font-semibold transition-colors group-hover:text-accent-hi' title={`${player.name}#${player.tag}`}>
+										{player.name}
+									</span>
+									<span className='block text-xs text-muted tabular-nums'>
+										{games} partidas · <span className='text-win'>{wins}V</span> <span className='text-loss'>{games - wins}D</span>
+									</span>
+								</span>
+								<span className={`text-sm font-bold tabular-nums ${rate >= 60 ? 'text-win' : rate < 45 ? 'text-loss' : ''}`}>{rate}%</span>
+							</Link>
+						</li>
+					);
+				})}
+			</ul>
 		</section>
 	);
 }

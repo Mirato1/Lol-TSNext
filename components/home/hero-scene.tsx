@@ -29,6 +29,8 @@ uniform float uReveal;
 uniform float uZoom;
 uniform float uShift;
 uniform float uLift;
+uniform float uSideEnd;
+uniform float uFloor;
 varying vec2 vUv;
 
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -72,9 +74,9 @@ void main() {
 	col += vec3(1.0, 0.32, 0.12) * hot * (0.16 + 0.14 * sin(uTime * 1.7 + uv.y * 18.0 + uv.x * 6.0));
 
 	// Fundido hacia el fondo donde va el texto, y hacia abajo.
-	float side = mix(1.0, smoothstep(0.08, 0.66, vUv.x), wide);
+	float side = mix(1.0, smoothstep(0.04, uSideEnd, vUv.x), wide);
 	float top = mix(smoothstep(1.0, 0.42, vUv.y) * 0.75 + 0.1, 1.0, wide);
-	float floorFade = smoothstep(0.0, 0.28, vUv.y);
+	float floorFade = mix(1.0, smoothstep(0.0, 0.28, vUv.y), uFloor);
 	col = mix(uBg, col, side * top * floorFade);
 
 	// Revelado: el papel se quema al reves, con el borde encendido.
@@ -125,8 +127,9 @@ void main() {
 
 /* hero: pantalla completa del home. banner: franja ancha y baja del perfil, encuadrada en la cara del campeon. */
 const VARIANTS = {
-	hero: { embers: 380, reveal: 2.6, zoom: 1.1, shift: 0.09, lift: 0.02 },
-	banner: { embers: 140, reveal: 1.6, zoom: 1.04, shift: 0.02, lift: 0.15 },
+	hero: { embers: 380, reveal: 2.6, zoom: 1.1, shift: 0.09, lift: 0.02, sideEnd: 0.66, floor: 1 },
+	// El banner no funde hacia abajo en el shader: lo hace una mascara CSS, para mezclarse con el fondo de la pagina.
+	banner: { embers: 160, reveal: 1.6, zoom: 1.04, shift: 0.04, lift: 0.09, sideEnd: 0.5, floor: 0 },
 } as const;
 
 export function HeroScene({ src, variant = 'hero' }: { src: string; variant?: keyof typeof VARIANTS }) {
@@ -175,6 +178,8 @@ export function HeroScene({ src, variant = 'hero' }: { src: string; variant?: ke
 					uZoom: { value: settings.zoom },
 					uShift: { value: settings.shift },
 					uLift: { value: settings.lift },
+					uSideEnd: { value: settings.sideEnd },
+					uFloor: { value: settings.floor },
 				},
 			});
 			const quadGeometry = new THREE.PlaneGeometry(2, 2);

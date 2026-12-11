@@ -14,7 +14,7 @@ export function Ambient({ champion }: { champion: string }) {
 				fill
 				sizes='320px'
 				quality={40}
-				className='scale-125 object-cover opacity-45 blur-3xl saturate-150'
+				className='scale-125 object-cover opacity-55 blur-3xl saturate-150'
 			/>
 			<div className='absolute inset-0 bg-[radial-gradient(120%_80%_at_50%_0%,transparent_0%,var(--bg)_78%)]' />
 		</div>

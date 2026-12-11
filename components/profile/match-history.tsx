@@ -74,8 +74,8 @@ export function MatchHistory({ region, puuid, version, queue, initial, runeTrees
 						type='button'
 						aria-pressed={champion === null}
 						onClick={() => setChampion(null)}
-						className={`rounded-full px-3 py-1 text-xs font-semibold transition-colors ${
-							champion === null ? 'bg-fg text-bg' : 'text-muted hover:bg-fg/10 hover:text-fg'
+						className={`rounded-full border px-3 py-1 text-xs font-semibold transition-colors ${
+							champion === null ? 'border-fg bg-fg text-bg' : 'border-line bg-panel-solid/75 text-fg/75 hover:text-fg'
 						}`}
 					>
 						Todos
@@ -102,7 +102,7 @@ export function MatchHistory({ region, puuid, version, queue, initial, runeTrees
 				const won = played.filter((m) => m.me.win).length;
 				return (
 					<section key={day.key} className='grid grid-cols-1 gap-2'>
-						<h3 className='mt-2 flex items-baseline gap-3 px-1 text-xs'>
+						<h3 className='mt-2 flex items-baseline gap-3 px-1 text-xs [text-shadow:0_1px_6px_rgb(0_0_0/0.9)]'>
 							<span className='font-bold capitalize'>{day.label}</span>
 							<span className='text-muted tabular-nums'>
 								{day.matches.length} {day.matches.length === 1 ? 'partida' : 'partidas'} · <span className='text-win'>{won}V</span>{' '}
